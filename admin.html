@@ -1,0 +1,617 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071b14">
+<title>EcoTrack | Admin Dashboard</title>
+
+<style>
+:root {
+  --bg:#071b14;
+  --panel:#10271e;
+  --green:#7ce5a0;
+  --muted:#a4b9aa;
+  --white:#f3fff5;
+  --line:#244333;
+}
+* {box-sizing:border-box;margin:0;padding:0}
+body {
+  font-family:Inter,system-ui,Arial,sans-serif;
+  background:var(--bg);
+  color:var(--white);
+  line-height:1.6;
+}
+button,input,select {font:inherit}
+button {cursor:pointer}
+nav {
+  padding:17px 6%;
+  border-bottom:1px solid var(--line);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+.logo {font-size:23px;font-weight:900;color:var(--green)}
+.logo span {color:white}
+.container {max-width:1150px;margin:auto;padding:35px 6%}
+.card {
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:22px;
+}
+.login {
+  max-width:430px;
+  margin:65px auto;
+}
+h1 {font-size:30px;margin-bottom:8px}
+h2 {font-size:21px;margin-bottom:14px}
+p {color:var(--muted)}
+label {display:block;margin:15px 0 6px}
+input,select {
+  width:100%;
+  padding:12px;
+  background:#091d15;
+  color:white;
+  border:1px solid var(--line);
+  border-radius:8px;
+}
+.btn {
+  border:0;
+  border-radius:8px;
+  padding:11px 18px;
+  font-weight:800;
+  background:var(--green);
+  color:#082116;
+}
+.btn:disabled {opacity:.5;cursor:not-allowed}
+.btn.red {background:#e66e6e;color:#210909}
+.btn.secondary {
+  background:transparent;
+  border:1px solid var(--green);
+  color:var(--green);
+}
+.full {width:100%;margin-top:20px}
+.message {margin-top:15px;color:var(--green);font-size:14px}
+.error {color:#ff9999}
+.header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+  flex-wrap:wrap;
+  margin-bottom:25px;
+}
+.stats {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:15px;
+  margin-bottom:25px;
+}
+.stat strong {
+  display:block;
+  font-size:32px;
+  color:var(--green);
+}
+.stat small {color:var(--muted)}
+.section {margin-top:25px}
+.report-list {display:grid;gap:13px}
+.report {
+  background:#0a2117;
+  border:1px solid var(--line);
+  padding:17px;
+  border-radius:11px;
+}
+.report-top {
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.report h3 {font-size:17px}
+.report p {font-size:13px;margin-top:5px}
+.report-actions {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+  margin-top:15px;
+}
+.report-actions select {max-width:190px}
+.chart-row {
+  display:grid;
+  grid-template-columns:110px 1fr 35px;
+  align-items:center;
+  gap:10px;
+  margin:14px 0;
+  font-size:13px;
+}
+.track {
+  height:12px;
+  background:#071b14;
+  border-radius:20px;
+  overflow:hidden;
+}
+.bar {
+  height:100%;
+  background:var(--green);
+  border-radius:20px;
+  transition:width .3s;
+}
+.empty {padding:25px;text-align:center}
+#dashboard {display:none}
+a {color:var(--green)}
+footer {
+  text-align:center;
+  color:var(--muted);
+  padding:25px;
+  border-top:1px solid var(--line);
+  margin-top:40px;
+}
+@media(max-width:750px) {
+  .stats {grid-template-columns:repeat(2,1fr)}
+  .container {padding:25px 5%}
+  .report-actions select {max-width:none}
+}
+</style>
+</head>
+
+<body>
+
+<nav>
+  <div class="logo">♻ Eco<span>Track</span> Admin</div>
+  <a href="./index.html">← Public Website</a>
+</nav>
+
+<main class="container">
+
+  <!-- LOGIN -->
+  <section id="loginSection" class="card login">
+    <h1>Admin Login 🔐</h1>
+    <p>Sign in using your registered administrator account.</p>
+
+    <form id="loginForm">
+      <label for="email">Admin Email</label>
+      <input id="email" type="email" required
+        autocomplete="username" placeholder="Enter admin email">
+
+      <label for="password">Password</label>
+      <input id="password" type="password" required
+        autocomplete="current-password" placeholder="Enter password">
+
+      <button class="btn full" id="loginButton" type="submit">
+        Secure Admin Login
+      </button>
+    </form>
+
+    <div id="loginMessage" class="message" aria-live="polite"></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard">
+
+    <div class="header">
+      <div>
+        <h1>Admin Dashboard</h1>
+        <p>Welcome to EcoTrack Report Management.</p>
+      </div>
+      <button class="btn secondary" id="logoutButton">
+        Logout
+      </button>
+    </div>
+
+    <p id="dashboardMessage" class="message">
+      Connecting to reports...
+    </p>
+
+    <div class="stats">
+      <div class="card stat">
+        <strong id="totalCount">0</strong>
+        <small>Total Reports</small>
+      </div>
+      <div class="card stat">
+        <strong id="pendingCount">0</strong>
+        <small>Pending</small>
+      </div>
+      <div class="card stat">
+        <strong id="progressCount">0</strong>
+        <small>In Progress</small>
+      </div>
+      <div class="card stat">
+        <strong id="resolvedCount">0</strong>
+        <small>Resolved</small>
+      </div>
+    </div>
+
+    <div class="card section">
+      <h2>📊 Report Analytics</h2>
+
+      <div class="chart-row">
+        <span>Pending</span>
+        <div class="track"><div class="bar" id="pendingBar"></div></div>
+        <span id="pendingPercent">0%</span>
+      </div>
+
+      <div class="chart-row">
+        <span>In Progress</span>
+        <div class="track"><div class="bar" id="progressBar"></div></div>
+        <span id="progressPercent">0%</span>
+      </div>
+
+      <div class="chart-row">
+        <span>Resolved</span>
+        <div class="track"><div class="bar" id="resolvedBar"></div></div>
+        <span id="resolvedPercent">0%</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="header">
+        <div>
+          <h2>All Waste Reports</h2>
+          <p>Manage community waste submissions.</p>
+        </div>
+        <button class="btn secondary" id="refreshButton">
+          Refresh
+        </button>
+      </div>
+
+      <div class="report-list" id="adminReports">
+        <div class="card empty">Loading reports...</div>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<footer>
+  EcoTrack Admin Panel · A Cleaner Tomorrow Starts Today.
+</footer>
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+  getFirestore,
+  collection,
+  onSnapshot,
+  doc,
+  updateDoc,
+  deleteDoc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+// Your existing EcoTrack Firebase configuration
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB1PrsWf-a2SVPQVDhhhbLsRH-nwZt8Z8E",
+  authDomain: "ecotrack-smart.firebaseapp.com",
+  projectId: "ecotrack-smart",
+  storageBucket: "ecotrack-smart.firebasestorage.app",
+  messagingSenderId: "199217479232",
+  appId: "1:199217479232:web:e09d57311d6ae697bf69a5",
+  measurementId: "G-DRBET8S5SK"
+};
+
+const ADMIN_UID = "xuY3CHFgCyUul9LlM45sIbtsGk93";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const reportsRef = collection(db, "waste_reports");
+
+const loginSection = document.getElementById("loginSection");
+const dashboard = document.getElementById("dashboard");
+const loginForm = document.getElementById("loginForm");
+const loginButton = document.getElementById("loginButton");
+const loginMessage = document.getElementById("loginMessage");
+const dashboardMessage = document.getElementById("dashboardMessage");
+const adminReports = document.getElementById("adminReports");
+
+let unsubscribeReports = null;
+let currentReports = [];
+let busy = false;
+
+function showLogin(message = "") {
+  loginSection.style.display = "block";
+  dashboard.style.display = "none";
+  loginMessage.textContent = message;
+}
+
+function showDashboard() {
+  loginSection.style.display = "none";
+  dashboard.style.display = "block";
+}
+
+function formatDate(timestamp) {
+  if (timestamp && typeof timestamp.toDate === "function") {
+    return timestamp.toDate().toLocaleString();
+  }
+  return "Recently submitted";
+}
+
+// Login
+
+loginForm.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (busy) return;
+  busy = true;
+
+  loginButton.disabled = true;
+  loginButton.textContent = "Signing in...";
+  loginMessage.textContent = "";
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  try {
+    const result = await signInWithEmailAndPassword(
+      auth, email, password
+    );
+
+    if (result.user.uid !== ADMIN_UID) {
+      await signOut(auth);
+      throw new Error("This account is not authorized as EcoTrack Admin.");
+    }
+
+    loginForm.reset();
+
+  } catch (error) {
+    console.error(error);
+
+    loginMessage.textContent =
+      error.code === "auth/invalid-credential"
+        ? "Incorrect email or password."
+        : error.message || "Login failed. Please try again.";
+
+    loginMessage.className = "message error";
+
+  } finally {
+    busy = false;
+    loginButton.disabled = false;
+    loginButton.textContent = "Secure Admin Login";
+  }
+});
+
+// Live report listener
+
+function startReportListener() {
+  if (unsubscribeReports) return;
+
+  dashboardMessage.textContent = "● Connected to Firestore";
+
+  unsubscribeReports = onSnapshot(
+    reportsRef,
+    snapshot => {
+      currentReports = snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }));
+
+      currentReports.sort((a, b) => {
+        const at = a.createdAt?.toMillis?.() || 0;
+        const bt = b.createdAt?.toMillis?.() || 0;
+        return bt - at;
+      });
+
+      renderDashboard();
+    },
+    error => {
+      console.error(error);
+      dashboardMessage.textContent =
+        "Unable to load reports. Check Firestore permissions.";
+      dashboardMessage.className = "message error";
+    }
+  );
+}
+
+// Dashboard statistics
+
+function renderDashboard() {
+  const total = currentReports.length;
+
+  const pending = currentReports.filter(
+    item => item.status === "Pending"
+  ).length;
+
+  const progress = currentReports.filter(
+    item => item.status === "In Progress"
+  ).length;
+
+  const resolved = currentReports.filter(
+    item => item.status === "Resolved"
+  ).length;
+
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("pendingCount").textContent = pending;
+  document.getElementById("progressCount").textContent = progress;
+  document.getElementById("resolvedCount").textContent = resolved;
+
+  function updateBar(name, count) {
+    const percent = total ? Math.round(count / total * 100) : 0;
+
+    document.getElementById(name + "Bar").style.width = percent + "%";
+    document.getElementById(name + "Percent").textContent =
+      percent + "%";
+  }
+
+  updateBar("pending", pending);
+  updateBar("progress", progress);
+  updateBar("resolved", resolved);
+
+  renderReports();
+}
+
+// Display reports
+
+function renderReports() {
+  adminReports.replaceChildren();
+
+  if (!currentReports.length) {
+    const empty = document.createElement("div");
+    empty.className = "card empty";
+    empty.textContent = "No waste reports have been submitted yet.";
+    adminReports.append(empty);
+    return;
+  }
+
+  currentReports.forEach(item => {
+    const card = document.createElement("article");
+    card.className = "report";
+
+    const top = document.createElement("div");
+    top.className = "report-top";
+
+    const info = document.createElement("div");
+
+    const title = document.createElement("h3");
+    title.textContent =
+      (item.wasteType || "Waste") + " — " +
+      (item.location || "Unknown location");
+
+    const description = document.createElement("p");
+    description.textContent = item.description || "";
+
+    const date = document.createElement("p");
+    date.textContent = "Submitted: " + formatDate(item.createdAt);
+
+    const statusText = document.createElement("p");
+    statusText.textContent = "Current status: " + (item.status || "Pending");
+
+    info.append(title, description, date, statusText);
+    top.append(info);
+    card.append(top);
+
+    const actions = document.createElement("div");
+    actions.className = "report-actions";
+
+    const select = document.createElement("select");
+
+    ["Pending", "In Progress", "Resolved"].forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      select.append(option);
+    });
+
+    select.value = [
+      "Pending", "In Progress", "Resolved"
+    ].includes(item.status) ? item.status : "Pending";
+
+    const updateButton = document.createElement("button");
+    updateButton.className = "btn";
+    updateButton.textContent = "Update Status";
+
+    updateButton.addEventListener("click", async () => {
+      updateButton.disabled = true;
+
+      try {
+        await updateDoc(doc(db, "waste_reports", item.id), {
+          status: select.value
+        });
+        dashboardMessage.textContent = "Report status updated successfully.";
+      } catch (error) {
+        console.error(error);
+        dashboardMessage.textContent =
+          "Could not update report. Please try again.";
+        dashboardMessage.className = "message error";
+      } finally {
+        updateButton.disabled = false;
+      }
+    });
+
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "btn red";
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", async () => {
+      if (!confirm("Are you sure you want to permanently delete this report?")) {
+        return;
+      }
+
+      deleteButton.disabled = true;
+
+      try {
+        await deleteDoc(doc(db, "waste_reports", item.id));
+        dashboardMessage.textContent = "Report deleted successfully.";
+        dashboardMessage.className = "message";
+      } catch (error) {
+        console.error(error);
+        dashboardMessage.textContent =
+          "Could not delete report. Please try again.";
+        dashboardMessage.className = "message error";
+      } finally {
+        deleteButton.disabled = false;
+      }
+    });
+
+    actions.append(select, updateButton, deleteButton);
+    card.append(actions);
+    adminReports.append(card);
+  });
+}
+
+// Authentication state
+
+onAuthStateChanged(auth, user => {
+  if (user && user.uid === ADMIN_UID && !user.isAnonymous) {
+    showDashboard();
+    startReportListener();
+  } else {
+    showLogin(
+      user
+        ? "Please sign in with your authorized admin email and password."
+        : ""
+    );
+
+    if (unsubscribeReports) {
+      unsubscribeReports();
+      unsubscribeReports = null;
+    }
+
+    currentReports = [];
+  }
+});
+
+// Logout
+
+document.getElementById("logoutButton").addEventListener("click", async () => {
+  try {
+    if (unsubscribeReports) {
+      unsubscribeReports();
+      unsubscribeReports = null;
+    }
+
+    await signOut(auth);
+    showLogin("You have been logged out.");
+    loginMessage.className = "message";
+  } catch (error) {
+    console.error(error);
+    dashboardMessage.textContent = "Logout failed. Please try again.";
+  }
+});
+
+// Refresh
+
+document.getElementById("refreshButton").addEventListener("click", () => {
+  if (auth.currentUser?.uid === ADMIN_UID && !auth.currentUser.isAnonymous) {
+    renderDashboard();
+    dashboardMessage.textContent = "Dashboard refreshed.";
+  }
+});
+
+</script>
+</body>
+</html>
