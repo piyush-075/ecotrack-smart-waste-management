@@ -42,6 +42,7 @@ body {
 
 button,input,select {font:inherit}
 button {cursor:pointer}
+
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -70,6 +71,7 @@ nav {
   color:var(--green);
   letter-spacing:-.5px;
 }
+
 .logo span {color:white}
 
 nav a {
@@ -113,7 +115,6 @@ h2 {
 }
 
 h3 {font-size:17px}
-
 p {color:var(--muted)}
 
 label {
@@ -203,7 +204,6 @@ input[type="date"] {color-scheme:dark}
 }
 
 .header h1 {margin-bottom:4px}
-
 .header > div > p {font-size:14px}
 
 .stats {
@@ -250,7 +250,6 @@ input[type="date"] {color-scheme:dark}
 }
 
 .section {margin-top:25px}
-
 .report-list {display:grid;gap:14px}
 
 .report {
@@ -331,7 +330,6 @@ input[type="date"] {color-scheme:dark}
 }
 
 #dashboard {display:none}
-
 a {color:var(--green)}
 
 .filter-grid {
@@ -758,6 +756,8 @@ import {
   deleteDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
+/* FIREBASE CONFIGURATION */
+
 const firebaseConfig = {
   apiKey: "AIzaSyB1PrsWf-a2SVPQVDhhhbLsRH-nwZt8Z8E",
   authDomain: "ecotrack-smart.firebaseapp.com",
@@ -774,6 +774,8 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const reportsRef = collection(db, "waste_reports");
+
+/* DOM ELEMENTS */
 
 const loginSection = document.getElementById("loginSection");
 const dashboard = document.getElementById("dashboard");
@@ -792,9 +794,30 @@ const filterCount = document.getElementById("filterCount");
 const detailsModal = document.getElementById("detailsModal");
 const detailsContent = document.getElementById("detailsContent");
 
+/* APPLICATION STATE */
+
 let unsubscribeReports = null;
 let currentReports = [];
 let busy = false;
+let searchTimer = null;
+
+const SEARCH_DELAY = 200;
+
+/* HELPERS */
+
+function isAdmin() {
+  return (
+    auth.currentUser?.uid === ADMIN_UID &&
+    !auth.currentUser?.isAnonymous
+  );
+}
+
+function setDashboardMessage(message, isError = false) {
+  dashboardMessage.textContent = message;
+  dashboardMessage.className = isError
+    ? "message error"
+    : "message";
+}
 
 function showLogin(message = "") {
   loginSection.style.display = "block";
@@ -807,10 +830,23 @@ function showDashboard() {
   dashboard.style.display = "block";
 }
 
+function getTimestampMillis(timestamp) {
+  if (timestamp && typeof timestamp.toMillis === "function") {
+    return timestamp.toMillis();
+  }
+
+  if (timestamp && typeof timestamp.toDate === "function") {
+    return timestamp.toDate().getTime();
+  }
+
+  return 0;
+}
+
 function formatDate(timestamp) {
   if (timestamp && typeof timestamp.toDate === "function") {
     return timestamp.toDate().toLocaleString();
   }
+
   return "Recently submitted";
 }
 
@@ -827,6 +863,36 @@ function getLocalDate(timestamp) {
   return `${year}-${month}-${day}`;
 }
 
+/*
+  Prepare cached values once when Firestore data changes.
+  Search and date filters reuse these values.
+*/
+
+function prepareReport(id, data) {
+  const report = {
+    id,
+    ...data
+  };
+
+  report._createdAtMillis = getTimestampMillis(report.createdAt);
+  report._localDate = getLocalDate(report.createdAt);
+
+  report._searchText = [
+    report.location,
+    report.description,
+    report.wasteType
+  ]
+    .map(value => String(value || "").toLowerCase())
+    .join(" ");
+
+  report._status = report.status || "Pending";
+  report._wasteType = String(report.wasteType || "Unspecified").trim();
+
+  return report;
+}
+
+/* REPORT DETAILS MODAL */
+
 function addDetail(label, value) {
   const item = document.createElement("div");
   item.className = "detail-item";
@@ -842,12 +908,8 @@ function addDetail(label, value) {
 }
 
 function openReportDetails(item) {
-  if (
-    auth.currentUser?.uid !== ADMIN_UID ||
-    auth.currentUser?.isAnonymous
-  ) {
-    dashboardMessage.textContent = "Admin authorization required.";
-    dashboardMessage.className = "message error";
+  if (!isAdmin()) {
+    setDashboardMessage("Admin authorization required.", true);
     return;
   }
 
@@ -869,11 +931,13 @@ function closeReportDetails() {
 }
 
 document.getElementById("closeModal").addEventListener(
-  "click", closeReportDetails
+  "click",
+  closeReportDetails
 );
 
 document.getElementById("closeModalBottom").addEventListener(
-  "click", closeReportDetails
+  "click",
+  closeReportDetails
 );
 
 detailsModal.addEventListener("click", event => {
@@ -883,32 +947,43 @@ detailsModal.addEventListener("click", event => {
 });
 
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && detailsModal.classList.contains("show")) {
+  if (
+    event.key === "Escape" &&
+    detailsModal.classList.contains("show")
+  ) {
     closeReportDetails();
   }
 });
+
+/* ADMIN LOGIN */
 
 loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   if (busy) return;
-  busy = true;
 
+  busy = true;
   loginButton.disabled = true;
   loginButton.textContent = "Signing in...";
   loginMessage.textContent = "";
+  loginMessage.className = "message";
 
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
 
   try {
     const result = await signInWithEmailAndPassword(
-      auth, email, password
+      auth,
+      email,
+      password
     );
 
     if (result.user.uid !== ADMIN_UID) {
       await signOut(auth);
-      throw new Error("This account is not authorized as EcoTrack Admin.");
+
+      throw new Error(
+        "This account is not authorized as EcoTrack Admin."
+      );
     }
 
     loginForm.reset();
@@ -930,38 +1005,55 @@ loginForm.addEventListener("submit", async event => {
   }
 });
 
+/* FIRESTORE LIVE LISTENER */
+
 function startReportListener() {
   if (unsubscribeReports) return;
 
-  dashboardMessage.textContent = "● Connected to Firestore";
+  setDashboardMessage("● Connecting to Firestore...");
 
   unsubscribeReports = onSnapshot(
     reportsRef,
 
     snapshot => {
-      currentReports = snapshot.docs.map(item => ({
-        id: item.id,
-        ...item.data()
-      }));
+      /*
+        Keep the complete collection.
+        No limit is applied, so totals and exports
+        are not silently restricted.
+      */
+
+      currentReports = snapshot.docs.map(document => {
+        return prepareReport(
+          document.id,
+          document.data()
+        );
+      });
 
       currentReports.sort((a, b) => {
-        const at = a.createdAt?.toMillis?.() || 0;
-        const bt = b.createdAt?.toMillis?.() || 0;
-        return bt - at;
+        return b._createdAtMillis - a._createdAtMillis;
       });
 
       updateWasteOptions();
-      renderDashboard();
+      renderAnalytics();
+      renderReports();
+
+      setDashboardMessage(
+        `● Live connection active · ${currentReports.length} reports loaded`
+      );
     },
 
     error => {
       console.error(error);
-      dashboardMessage.textContent =
-        "Unable to load reports. Check Firestore permissions.";
-      dashboardMessage.className = "message error";
+
+      setDashboardMessage(
+        "Unable to load reports. Check Firestore permissions.",
+        true
+      );
     }
   );
 }
+
+/* WASTE TYPE FILTER */
 
 function updateWasteOptions() {
   const selected = wasteFilter.value;
@@ -970,48 +1062,80 @@ function updateWasteOptions() {
     ...new Set(
       currentReports
         .map(item => item.wasteType)
-        .filter(value => typeof value === "string" && value.trim())
+        .filter(value =>
+          typeof value === "string" && value.trim()
+        )
     )
   ].sort((a, b) => a.localeCompare(b));
 
-  wasteFilter.replaceChildren();
+  const fragment = document.createDocumentFragment();
 
   const allOption = document.createElement("option");
   allOption.value = "All";
   allOption.textContent = "All Waste Types";
-  wasteFilter.append(allOption);
+  fragment.append(allOption);
 
   types.forEach(type => {
     const option = document.createElement("option");
     option.value = type;
     option.textContent = type;
-    wasteFilter.append(option);
+    fragment.append(option);
   });
 
-  wasteFilter.value = types.includes(selected) ? selected : "All";
+  wasteFilter.replaceChildren(fragment);
+
+  wasteFilter.value = types.includes(selected)
+    ? selected
+    : "All";
 }
 
-function renderWasteAnalytics() {
-  const container = document.getElementById("wasteAnalytics");
-  container.replaceChildren();
+/* STATUS ANALYTICS */
 
-  const counts = {};
+function renderStatusAnalytics(counts, total) {
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("pendingCount").textContent = counts.pending;
+  document.getElementById("progressCount").textContent = counts.progress;
+  document.getElementById("resolvedCount").textContent = counts.resolved;
 
-  currentReports.forEach(item => {
-    const type = String(item.wasteType || "Unspecified").trim();
-    counts[type] = (counts[type] || 0) + 1;
+  const bars = [
+    ["pending", counts.pending],
+    ["progress", counts.progress],
+    ["resolved", counts.resolved]
+  ];
+
+  bars.forEach(([name, count]) => {
+    const percent = total
+      ? Math.round(count / total * 100)
+      : 0;
+
+    document.getElementById(name + "Bar").style.width =
+      percent + "%";
+
+    document.getElementById(name + "Percent").textContent =
+      percent + "%";
   });
+}
+
+/* WASTE TYPE ANALYTICS */
+
+function renderWasteAnalytics(counts) {
+  const container = document.getElementById("wasteAnalytics");
+  const fragment = document.createDocumentFragment();
+
+  container.replaceChildren();
 
   const entries = Object.entries(counts)
     .sort((a, b) => b[1] - a[1]);
 
   if (!entries.length) {
-    container.innerHTML =
-      '<p class="analytics-empty">No waste reports available yet.</p>';
+    const empty = document.createElement("p");
+    empty.className = "analytics-empty";
+    empty.textContent = "No waste reports available yet.";
+    container.append(empty);
     return;
   }
 
-  const max = Math.max(...entries.map(entry => entry[1]));
+  const max = entries[0][1];
 
   entries.forEach(([type, count]) => {
     const row = document.createElement("div");
@@ -1027,18 +1151,25 @@ function renderWasteAnalytics() {
     const bar = document.createElement("div");
     bar.className = "bar";
     bar.style.width = (count / max * 100) + "%";
+
     track.append(bar);
 
     const value = document.createElement("span");
     value.textContent = count;
 
     row.append(label, track, value);
-    container.append(row);
+    fragment.append(row);
   });
+
+  container.append(fragment);
 }
 
-function renderMonthlyAnalytics() {
+/* MONTHLY ANALYTICS */
+
+function renderMonthlyAnalytics(monthCounts) {
   const container = document.getElementById("monthlyAnalytics");
+  const fragment = document.createDocumentFragment();
+
   container.replaceChildren();
 
   const now = new Date();
@@ -1051,38 +1182,30 @@ function renderMonthlyAnalytics() {
       1
     );
 
+    const key =
+      date.getFullYear() + "-" +
+      String(date.getMonth() + 1).padStart(2, "0");
+
     months.push({
-      year: date.getFullYear(),
-      month: date.getMonth(),
+      key,
       label: date.toLocaleString("en", { month: "short" }),
-      count: 0
+      year: date.getFullYear(),
+      count: monthCounts[key] || 0
     });
   }
 
-  currentReports.forEach(item => {
-    if (!item.createdAt || typeof item.createdAt.toDate !== "function") {
-      return;
-    }
-
-    const date = item.createdAt.toDate();
-
-    const month = months.find(entry =>
-      entry.year === date.getFullYear() &&
-      entry.month === date.getMonth()
-    );
-
-    if (month) month.count++;
-  });
-
-  const max = Math.max(1, ...months.map(month => month.count));
+  const max = Math.max(
+    1,
+    ...months.map(month => month.count)
+  );
 
   months.forEach(month => {
     const row = document.createElement("div");
     row.className = "month-row";
 
     const label = document.createElement("span");
-    label.textContent = month.label + " " +
-      String(month.year).slice(-2);
+    label.textContent =
+      month.label + " " + String(month.year).slice(-2);
 
     const track = document.createElement("div");
     track.className = "month-track";
@@ -1090,60 +1213,74 @@ function renderMonthlyAnalytics() {
     const bar = document.createElement("div");
     bar.className = "month-bar";
     bar.style.width = (month.count / max * 100) + "%";
+
     track.append(bar);
 
     const value = document.createElement("span");
     value.textContent = month.count;
 
     row.append(label, track, value);
-    container.append(row);
+    fragment.append(row);
   });
+
+  container.append(fragment);
 }
+
+/*
+  All analytics are calculated in one pass
+  whenever the Firestore snapshot changes.
+*/
 
 function renderAnalytics() {
   const total = currentReports.length;
 
-  const pending = currentReports.filter(
-    item => (item.status || "Pending") === "Pending"
-  ).length;
+  const counts = {
+    pending: 0,
+    progress: 0,
+    resolved: 0
+  };
 
-  const progress = currentReports.filter(
-    item => item.status === "In Progress"
-  ).length;
+  const wasteCounts = {};
+  const monthCounts = {};
 
-  const resolved = currentReports.filter(
-    item => item.status === "Resolved"
-  ).length;
+  const now = new Date();
 
-  document.getElementById("totalCount").textContent = total;
-  document.getElementById("pendingCount").textContent = pending;
-  document.getElementById("progressCount").textContent = progress;
-  document.getElementById("resolvedCount").textContent = resolved;
+  for (const item of currentReports) {
+    if (item._status === "Pending") {
+      counts.pending++;
+    } else if (item._status === "In Progress") {
+      counts.progress++;
+    } else if (item._status === "Resolved") {
+      counts.resolved++;
+    }
 
-  function updateBar(name, count) {
-    const percent = total
-      ? Math.round(count / total * 100)
-      : 0;
+    const wasteType = item._wasteType;
+    wasteCounts[wasteType] =
+      (wasteCounts[wasteType] || 0) + 1;
 
-    document.getElementById(name + "Bar").style.width =
-      percent + "%";
+    if (item.createdAt && typeof item.createdAt.toDate === "function") {
+      const date = item.createdAt.toDate();
 
-    document.getElementById(name + "Percent").textContent =
-      percent + "%";
+      const difference =
+        (now.getFullYear() - date.getFullYear()) * 12 +
+        (now.getMonth() - date.getMonth());
+
+      if (difference >= 0 && difference < 6) {
+        const key =
+          date.getFullYear() + "-" +
+          String(date.getMonth() + 1).padStart(2, "0");
+
+        monthCounts[key] = (monthCounts[key] || 0) + 1;
+      }
+    }
   }
 
-  updateBar("pending", pending);
-  updateBar("progress", progress);
-  updateBar("resolved", resolved);
-
-  renderWasteAnalytics();
-  renderMonthlyAnalytics();
+  renderStatusAnalytics(counts, total);
+  renderWasteAnalytics(wasteCounts);
+  renderMonthlyAnalytics(monthCounts);
 }
 
-function renderDashboard() {
-  renderAnalytics();
-  renderReports();
-}
+/* SEARCH AND FILTERING */
 
 function getFilteredReports() {
   const search = searchInput.value.trim().toLowerCase();
@@ -1152,20 +1289,12 @@ function getFilteredReports() {
   const selectedDate = dateFilter.value;
 
   return currentReports.filter(item => {
-    const location = String(item.location || "").toLowerCase();
-    const description = String(item.description || "").toLowerCase();
-    const wasteType = String(item.wasteType || "").toLowerCase();
-    const status = item.status || "Pending";
-
     const matchesSearch =
-      !search ||
-      location.includes(search) ||
-      description.includes(search) ||
-      wasteType.includes(search);
+      !search || item._searchText.includes(search);
 
     const matchesStatus =
       selectedStatus === "All" ||
-      status === selectedStatus;
+      item._status === selectedStatus;
 
     const matchesWaste =
       selectedWaste === "All" ||
@@ -1173,17 +1302,176 @@ function getFilteredReports() {
 
     const matchesDate =
       !selectedDate ||
-      getLocalDate(item.createdAt) === selectedDate;
+      item._localDate === selectedDate;
 
-    return matchesSearch && matchesStatus &&
-      matchesWaste && matchesDate;
+    return (
+      matchesSearch &&
+      matchesStatus &&
+      matchesWaste &&
+      matchesDate
+    );
   });
 }
 
-function renderReports() {
-  adminReports.replaceChildren();
+/* REPORT CARD CREATION */
 
+function createReportCard(item) {
+  const card = document.createElement("article");
+  card.className = "report";
+
+  const top = document.createElement("div");
+  top.className = "report-top";
+
+  const info = document.createElement("div");
+
+  const title = document.createElement("h3");
+  title.textContent =
+    (item.wasteType || "Waste") + " — " +
+    (item.location || "Unknown location");
+
+  const description = document.createElement("p");
+  description.textContent = item.description || "";
+
+  const date = document.createElement("p");
+  date.textContent =
+    "Submitted: " + formatDate(item.createdAt);
+
+  const statusText = document.createElement("p");
+  statusText.textContent =
+    "Current status: " + item._status;
+
+  info.append(title, description, date, statusText);
+  top.append(info);
+  card.append(top);
+
+  const actions = document.createElement("div");
+  actions.className = "report-actions";
+
+  /* VIEW DETAILS */
+
+  const viewButton = document.createElement("button");
+  viewButton.className = "btn secondary";
+  viewButton.textContent = "👁 View Details";
+
+  viewButton.addEventListener("click", () => {
+    openReportDetails(item);
+  });
+
+  /* STATUS SELECT */
+
+  const select = document.createElement("select");
+
+  ["Pending", "In Progress", "Resolved"].forEach(value => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.append(option);
+  });
+
+  select.value = [
+    "Pending",
+    "In Progress",
+    "Resolved"
+  ].includes(item.status)
+    ? item.status
+    : "Pending";
+
+  /* UPDATE STATUS */
+
+  const updateButton = document.createElement("button");
+  updateButton.className = "btn";
+  updateButton.textContent = "Update Status";
+
+  updateButton.addEventListener("click", async () => {
+    if (!isAdmin()) {
+      setDashboardMessage("Admin authorization required.", true);
+      return;
+    }
+
+    updateButton.disabled = true;
+
+    try {
+      await updateDoc(
+        doc(db, "waste_reports", item.id),
+        { status: select.value }
+      );
+
+      setDashboardMessage(
+        "Report status updated successfully."
+      );
+
+    } catch (error) {
+      console.error(error);
+
+      setDashboardMessage(
+        "Could not update report. Please try again.",
+        true
+      );
+
+    } finally {
+      updateButton.disabled = false;
+    }
+  });
+
+  /* DELETE REPORT */
+
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "btn red";
+  deleteButton.textContent = "Delete";
+
+  deleteButton.addEventListener("click", async () => {
+    if (!isAdmin()) {
+      setDashboardMessage("Admin authorization required.", true);
+      return;
+    }
+
+    if (!confirm(
+      "Are you sure you want to permanently delete this report?"
+    )) {
+      return;
+    }
+
+    deleteButton.disabled = true;
+
+    try {
+      await deleteDoc(
+        doc(db, "waste_reports", item.id)
+      );
+
+      setDashboardMessage(
+        "Report deleted successfully."
+      );
+
+    } catch (error) {
+      console.error(error);
+
+      setDashboardMessage(
+        "Could not delete report. Please try again.",
+        true
+      );
+
+    } finally {
+      deleteButton.disabled = false;
+    }
+  });
+
+  actions.append(
+    viewButton,
+    select,
+    updateButton,
+    deleteButton
+  );
+
+  card.append(actions);
+
+  return card;
+}
+
+/* OPTIMIZED REPORT RENDERING */
+
+function renderReports() {
   const filteredReports = getFilteredReports();
+  const fragment = document.createDocumentFragment();
 
   filterCount.textContent =
     `Showing ${filteredReports.length} of ${currentReports.length} reports`;
@@ -1191,241 +1479,154 @@ function renderReports() {
   if (!filteredReports.length) {
     const empty = document.createElement("div");
     empty.className = "card empty";
+
     empty.textContent = currentReports.length
       ? "No reports match your selected filters."
       : "No waste reports have been submitted yet.";
 
-    adminReports.append(empty);
-    return;
+    fragment.append(empty);
+
+  } else {
+    filteredReports.forEach(item => {
+      fragment.append(createReportCard(item));
+    });
   }
 
-  filteredReports.forEach(item => {
-    const card = document.createElement("article");
-    card.className = "report";
-
-    const top = document.createElement("div");
-    top.className = "report-top";
-
-    const info = document.createElement("div");
-
-    const title = document.createElement("h3");
-    title.textContent =
-      (item.wasteType || "Waste") + " — " +
-      (item.location || "Unknown location");
-
-    const description = document.createElement("p");
-    description.textContent = item.description || "";
-
-    const date = document.createElement("p");
-    date.textContent = "Submitted: " + formatDate(item.createdAt);
-
-    const statusText = document.createElement("p");
-    statusText.textContent =
-      "Current status: " + (item.status || "Pending");
-
-    info.append(title, description, date, statusText);
-    top.append(info);
-    card.append(top);
-
-    const actions = document.createElement("div");
-    actions.className = "report-actions";
-
-    const viewButton = document.createElement("button");
-    viewButton.className = "btn secondary";
-    viewButton.textContent = "👁 View Details";
-
-    viewButton.addEventListener("click", () => {
-      openReportDetails(item);
-    });
-
-    const select = document.createElement("select");
-
-    ["Pending", "In Progress", "Resolved"].forEach(value => {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = value;
-      select.append(option);
-    });
-
-    select.value = [
-      "Pending", "In Progress", "Resolved"
-    ].includes(item.status) ? item.status : "Pending";
-
-    const updateButton = document.createElement("button");
-    updateButton.className = "btn";
-    updateButton.textContent = "Update Status";
-
-    updateButton.addEventListener("click", async () => {
-      if (
-        auth.currentUser?.uid !== ADMIN_UID ||
-        auth.currentUser?.isAnonymous
-      ) {
-        dashboardMessage.textContent = "Admin authorization required.";
-        dashboardMessage.className = "message error";
-        return;
-      }
-
-      updateButton.disabled = true;
-
-      try {
-        await updateDoc(doc(db, "waste_reports", item.id), {
-          status: select.value
-        });
-
-        dashboardMessage.textContent =
-          "Report status updated successfully.";
-        dashboardMessage.className = "message";
-
-      } catch (error) {
-        console.error(error);
-        dashboardMessage.textContent =
-          "Could not update report. Please try again.";
-        dashboardMessage.className = "message error";
-
-      } finally {
-        updateButton.disabled = false;
-      }
-    });
-
-    const deleteButton = document.createElement("button");
-    deleteButton.className = "btn red";
-    deleteButton.textContent = "Delete";
-
-    deleteButton.addEventListener("click", async () => {
-      if (
-        auth.currentUser?.uid !== ADMIN_UID ||
-        auth.currentUser?.isAnonymous
-      ) {
-        dashboardMessage.textContent = "Admin authorization required.";
-        dashboardMessage.className = "message error";
-        return;
-      }
-
-      if (!confirm(
-        "Are you sure you want to permanently delete this report?"
-      )) return;
-
-      deleteButton.disabled = true;
-
-      try {
-        await deleteDoc(doc(db, "waste_reports", item.id));
-
-        dashboardMessage.textContent =
-          "Report deleted successfully.";
-        dashboardMessage.className = "message";
-
-      } catch (error) {
-        console.error(error);
-        dashboardMessage.textContent =
-          "Could not delete report. Please try again.";
-        dashboardMessage.className = "message error";
-
-      } finally {
-        deleteButton.disabled = false;
-      }
-    });
-
-    actions.append(
-      viewButton,
-      select,
-      updateButton,
-      deleteButton
-    );
-
-    card.append(actions);
-    adminReports.append(card);
-  });
+  adminReports.replaceChildren(fragment);
 }
 
-searchInput.addEventListener("input", renderReports);
-statusFilter.addEventListener("change", renderReports);
-wasteFilter.addEventListener("change", renderReports);
-dateFilter.addEventListener("change", renderReports);
+/* SEARCH DEBOUNCE */
 
-document.getElementById("clearFilters").addEventListener("click", () => {
-  searchInput.value = "";
-  statusFilter.value = "All";
-  wasteFilter.value = "All";
-  dateFilter.value = "";
-  renderReports();
-});
+function scheduleSearchRender() {
+  clearTimeout(searchTimer);
 
-document.getElementById("exportButton").addEventListener("click", () => {
-  if (
-    auth.currentUser?.uid !== ADMIN_UID ||
-    auth.currentUser?.isAnonymous
-  ) {
-    dashboardMessage.textContent = "Admin authorization required.";
-    dashboardMessage.className = "message error";
-    return;
+  searchTimer = setTimeout(() => {
+    renderReports();
+  }, SEARCH_DELAY);
+}
+
+searchInput.addEventListener(
+  "input",
+  scheduleSearchRender
+);
+
+statusFilter.addEventListener(
+  "change",
+  renderReports
+);
+
+wasteFilter.addEventListener(
+  "change",
+  renderReports
+);
+
+dateFilter.addEventListener(
+  "change",
+  renderReports
+);
+
+/* CLEAR FILTERS */
+
+document.getElementById("clearFilters").addEventListener(
+  "click",
+  () => {
+    clearTimeout(searchTimer);
+
+    searchInput.value = "";
+    statusFilter.value = "All";
+    wasteFilter.value = "All";
+    dateFilter.value = "";
+
+    renderReports();
   }
+);
 
-  const reports = getFilteredReports();
+/* CSV EXPORT */
 
-  if (!reports.length) {
-    dashboardMessage.textContent = "No reports available to export.";
-    dashboardMessage.className = "message error";
-    return;
-  }
-
-  const headers = [
-    "Report ID",
-    "Location",
-    "Waste Type",
-    "Description",
-    "Status",
-    "Submitted Date"
-  ];
-
-  function escapeCSV(value) {
-    let text = String(value ?? "");
-
-    if (/^[\s]*[=+\-@\t\r]/.test(text)) {
-      text = "'" + text;
+document.getElementById("exportButton").addEventListener(
+  "click",
+  () => {
+    if (!isAdmin()) {
+      setDashboardMessage("Admin authorization required.", true);
+      return;
     }
 
-    return '"' + text.replace(/"/g, '""') + '"';
+    const reports = getFilteredReports();
+
+    if (!reports.length) {
+      setDashboardMessage(
+        "No reports available to export.",
+        true
+      );
+      return;
+    }
+
+    const headers = [
+      "Report ID",
+      "Location",
+      "Waste Type",
+      "Description",
+      "Status",
+      "Submitted Date"
+    ];
+
+    function escapeCSV(value) {
+      let text = String(value ?? "");
+
+      // Protect spreadsheet users from formula injection.
+      if (/^[\s]*[=+\-@\t\r]/.test(text)) {
+        text = "'" + text;
+      }
+
+      return '"' + text.replace(/"/g, '""') + '"';
+    }
+
+    const rows = reports.map(item => [
+      item.id,
+      item.location || "",
+      item.wasteType || "",
+      item.description || "",
+      item._status,
+      formatDate(item.createdAt)
+    ]);
+
+    const csvContent = [
+      headers,
+      ...rows
+    ]
+      .map(row => row.map(escapeCSV).join(","))
+      .join("\r\n");
+
+    const blob = new Blob(
+      ["\uFEFF" + csvContent],
+      { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download =
+      "EcoTrack_Reports_" +
+      new Date().toISOString().slice(0, 10) +
+      ".csv";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
+
+    setDashboardMessage(
+      `${reports.length} reports exported successfully.`
+    );
   }
+);
 
-  const rows = reports.map(item => [
-    item.id,
-    item.location || "",
-    item.wasteType || "",
-    item.description || "",
-    item.status || "Pending",
-    formatDate(item.createdAt)
-  ]);
-
-  const csvContent = [
-    headers,
-    ...rows
-  ].map(row => row.map(escapeCSV).join(",")).join("\r\n");
-
-  const blob = new Blob(
-    ["\uFEFF" + csvContent],
-    { type: "text/csv;charset=utf-8;" }
-  );
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download =
-    "EcoTrack_Reports_" +
-    new Date().toISOString().slice(0, 10) +
-    ".csv";
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-  dashboardMessage.textContent =
-    `${reports.length} reports exported successfully.`;
-
-  dashboardMessage.className = "message";
-});
+/* AUTHENTICATION STATE */
 
 onAuthStateChanged(auth, user => {
   if (user && user.uid === ADMIN_UID && !user.isAnonymous) {
@@ -1446,10 +1647,19 @@ onAuthStateChanged(auth, user => {
       unsubscribeReports = null;
     }
 
+    clearTimeout(searchTimer);
+
     currentReports = [];
+
     adminReports.replaceChildren();
+
+    renderAnalytics();
+
+    filterCount.textContent = "Showing 0 reports";
   }
 });
+
+/* LOGOUT */
 
 document.getElementById("logoutButton").addEventListener(
   "click",
@@ -1462,6 +1672,8 @@ document.getElementById("logoutButton").addEventListener(
         unsubscribeReports = null;
       }
 
+      clearTimeout(searchTimer);
+
       await signOut(auth);
 
       showLogin("You have been logged out.");
@@ -1469,22 +1681,33 @@ document.getElementById("logoutButton").addEventListener(
 
     } catch (error) {
       console.error(error);
-      dashboardMessage.textContent =
-        "Logout failed. Please try again.";
+
+      setDashboardMessage(
+        "Logout failed. Please try again.",
+        true
+      );
     }
   }
 );
 
+/* REFRESH DASHBOARD VIEW */
+
 document.getElementById("refreshButton").addEventListener(
   "click",
   () => {
-    if (
-      auth.currentUser?.uid === ADMIN_UID &&
-      !auth.currentUser.isAnonymous
-    ) {
-      renderDashboard();
-      dashboardMessage.textContent = "Dashboard refreshed.";
+    if (!isAdmin()) {
+      setDashboardMessage("Admin authorization required.", true);
+      return;
     }
+
+    clearTimeout(searchTimer);
+
+    renderAnalytics();
+    renderReports();
+
+    setDashboardMessage(
+      "Dashboard view refreshed. Live Firestore sync is active."
+    );
   }
 );
 
