@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -43,10 +42,7 @@ nav {
   border-radius:14px;
   padding:22px;
 }
-.login {
-  max-width:430px;
-  margin:65px auto;
-}
+.login {max-width:430px;margin:65px auto}
 h1 {font-size:30px;margin-bottom:8px}
 h2 {font-size:21px;margin-bottom:14px}
 p {color:var(--muted)}
@@ -257,8 +253,6 @@ footer {
     </div>
   </div>
 
-  <!-- SEARCH AND FILTERS -->
-
   <div class="card section">
     <h2>🔎 Search & Filter Reports</h2>
 
@@ -267,7 +261,6 @@ footer {
       placeholder="Search location, description or waste type...">
 
     <div class="filter-grid">
-
       <div>
         <label for="statusFilter">Filter by Status</label>
         <select id="statusFilter">
@@ -289,7 +282,6 @@ footer {
         <label for="dateFilter">Filter by Date</label>
         <input type="date" id="dateFilter">
       </div>
-
     </div>
 
     <button class="btn secondary full" id="clearFilters">
@@ -301,17 +293,22 @@ footer {
     </p>
   </div>
 
-  <!-- ALL REPORTS -->
-
   <div class="section">
     <div class="header">
       <div>
         <h2>All Waste Reports</h2>
         <p>Manage community waste submissions.</p>
       </div>
-      <button class="btn secondary" id="refreshButton">
-        Refresh
-      </button>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn secondary" id="exportButton">
+          📥 Export CSV
+        </button>
+
+        <button class="btn secondary" id="refreshButton">
+          Refresh
+        </button>
+      </div>
     </div>
 
     <div class="report-list" id="adminReports">
@@ -347,8 +344,6 @@ import {
   deleteDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-// FIREBASE CONFIGURATION
-
 const firebaseConfig = {
   apiKey: "AIzaSyB1PrsWf-a2SVPQVDhhhbLsRH-nwZt8Z8E",
   authDomain: "ecotrack-smart.firebaseapp.com",
@@ -364,10 +359,7 @@ const ADMIN_UID = "xuY3CHFgCyUul9LlM45sIbtsGk93";
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-
 const reportsRef = collection(db, "waste_reports");
-
-// ELEMENTS
 
 const loginSection = document.getElementById("loginSection");
 const dashboard = document.getElementById("dashboard");
@@ -387,8 +379,6 @@ let unsubscribeReports = null;
 let currentReports = [];
 let busy = false;
 
-// LOGIN DISPLAY
-
 function showLogin(message = "") {
   loginSection.style.display = "block";
   dashboard.style.display = "none";
@@ -400,16 +390,12 @@ function showDashboard() {
   dashboard.style.display = "block";
 }
 
-// DATE FORMAT
-
 function formatDate(timestamp) {
   if (timestamp && typeof timestamp.toDate === "function") {
     return timestamp.toDate().toLocaleString();
   }
   return "Recently submitted";
 }
-
-// DATE FOR FILTERING
 
 function getLocalDate(timestamp) {
   if (!timestamp || typeof timestamp.toDate !== "function") {
@@ -468,7 +454,7 @@ loginForm.addEventListener("submit", async event => {
   }
 });
 
-// LIVE FIRESTORE LISTENER
+// LIVE REPORT LISTENER
 
 function startReportListener() {
   if (unsubscribeReports) return;
@@ -503,7 +489,7 @@ function startReportListener() {
   );
 }
 
-// AUTOMATIC WASTE TYPE OPTIONS
+// WASTE TYPE OPTIONS
 
 function updateWasteOptions() {
   const selected = wasteFilter.value;
@@ -583,7 +569,6 @@ function getFilteredReports() {
   const selectedDate = dateFilter.value;
 
   return currentReports.filter(item => {
-
     const location = String(item.location || "").toLowerCase();
     const description = String(item.description || "").toLowerCase();
     const wasteType = String(item.wasteType || "").toLowerCase();
@@ -607,12 +592,8 @@ function getFilteredReports() {
       !selectedDate ||
       getLocalDate(item.createdAt) === selectedDate;
 
-    return (
-      matchesSearch &&
-      matchesStatus &&
-      matchesWaste &&
-      matchesDate
-    );
+    return matchesSearch && matchesStatus &&
+      matchesWaste && matchesDate;
   });
 }
 
@@ -668,8 +649,6 @@ function renderReports() {
     const actions = document.createElement("div");
     actions.className = "report-actions";
 
-    // STATUS SELECT
-
     const select = document.createElement("select");
 
     ["Pending", "In Progress", "Resolved"].forEach(value => {
@@ -682,8 +661,6 @@ function renderReports() {
     select.value = [
       "Pending", "In Progress", "Resolved"
     ].includes(item.status) ? item.status : "Pending";
-
-    // UPDATE STATUS BUTTON
 
     const updateButton = document.createElement("button");
     updateButton.className = "btn";
@@ -699,23 +676,18 @@ function renderReports() {
 
         dashboardMessage.textContent =
           "Report status updated successfully.";
-
         dashboardMessage.className = "message";
 
       } catch (error) {
         console.error(error);
-
         dashboardMessage.textContent =
           "Could not update report. Please try again.";
-
         dashboardMessage.className = "message error";
 
       } finally {
         updateButton.disabled = false;
       }
     });
-
-    // DELETE BUTTON
 
     const deleteButton = document.createElement("button");
     deleteButton.className = "btn red";
@@ -724,9 +696,7 @@ function renderReports() {
     deleteButton.addEventListener("click", async () => {
       if (!confirm(
         "Are you sure you want to permanently delete this report?"
-      )) {
-        return;
-      }
+      )) return;
 
       deleteButton.disabled = true;
 
@@ -735,15 +705,12 @@ function renderReports() {
 
         dashboardMessage.textContent =
           "Report deleted successfully.";
-
         dashboardMessage.className = "message";
 
       } catch (error) {
         console.error(error);
-
         dashboardMessage.textContent =
           "Could not delete report. Please try again.";
-
         dashboardMessage.className = "message error";
 
       } finally {
@@ -764,15 +731,91 @@ statusFilter.addEventListener("change", renderReports);
 wasteFilter.addEventListener("change", renderReports);
 dateFilter.addEventListener("change", renderReports);
 
-// CLEAR FILTERS
-
 document.getElementById("clearFilters").addEventListener("click", () => {
   searchInput.value = "";
   statusFilter.value = "All";
   wasteFilter.value = "All";
   dateFilter.value = "";
-
   renderReports();
+});
+
+// EXPORT CSV
+
+document.getElementById("exportButton").addEventListener("click", () => {
+  if (
+    auth.currentUser?.uid !== ADMIN_UID ||
+    auth.currentUser?.isAnonymous
+  ) {
+    dashboardMessage.textContent = "Admin authorization required.";
+    dashboardMessage.className = "message error";
+    return;
+  }
+
+  const reports = getFilteredReports();
+
+  if (!reports.length) {
+    dashboardMessage.textContent = "No reports available to export.";
+    dashboardMessage.className = "message error";
+    return;
+  }
+
+  const headers = [
+    "Report ID",
+    "Location",
+    "Waste Type",
+    "Description",
+    "Status",
+    "Submitted Date"
+  ];
+
+  function escapeCSV(value) {
+    let text = String(value ?? "");
+
+    if (/^[\s]*[=+\-@\t\r]/.test(text)) {
+      text = "'" + text;
+    }
+
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  const rows = reports.map(item => [
+    item.id,
+    item.location || "",
+    item.wasteType || "",
+    item.description || "",
+    item.status || "Pending",
+    formatDate(item.createdAt)
+  ]);
+
+  const csvContent = [
+    headers,
+    ...rows
+  ].map(row => row.map(escapeCSV).join(",")).join("\r\n");
+
+  const blob = new Blob(
+    ["\uFEFF" + csvContent],
+    { type: "text/csv;charset=utf-8;" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download =
+    "EcoTrack_Reports_" +
+    new Date().toISOString().slice(0, 10) +
+    ".csv";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  dashboardMessage.textContent =
+    `${reports.length} reports exported successfully.`;
+
+  dashboardMessage.className = "message";
 });
 
 // AUTHENTICATION STATE
@@ -817,7 +860,6 @@ document.getElementById("logoutButton").addEventListener(
 
     } catch (error) {
       console.error(error);
-
       dashboardMessage.textContent =
         "Logout failed. Please try again.";
     }
@@ -834,9 +876,7 @@ document.getElementById("refreshButton").addEventListener(
       !auth.currentUser.isAnonymous
     ) {
       renderDashboard();
-
-      dashboardMessage.textContent =
-        "Dashboard refreshed.";
+      dashboardMessage.textContent = "Dashboard refreshed.";
     }
   }
 );
