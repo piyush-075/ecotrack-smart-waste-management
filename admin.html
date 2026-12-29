@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#071b14">
+<meta name="description" content="EcoTrack Admin Dashboard">
 <title>EcoTrack | Admin Dashboard</title>
 
 <style>
@@ -58,6 +59,7 @@ input,select {
   border:1px solid var(--line);
   border-radius:8px;
 }
+input[type="date"] {color-scheme:dark}
 .btn {
   border:0;
   border-radius:8px;
@@ -143,6 +145,17 @@ input,select {
 .empty {padding:25px;text-align:center}
 #dashboard {display:none}
 a {color:var(--green)}
+.filter-grid {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+}
+.filter-grid label {margin-top:8px}
+.filter-count {
+  color:var(--green);
+  font-size:14px;
+  margin-top:15px;
+}
 footer {
   text-align:center;
   color:var(--muted);
@@ -154,6 +167,7 @@ footer {
   .stats {grid-template-columns:repeat(2,1fr)}
   .container {padding:25px 5%}
   .report-actions select {max-width:none}
+  .filter-grid {grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -167,103 +181,145 @@ footer {
 
 <main class="container">
 
-  <!-- LOGIN -->
-  <section id="loginSection" class="card login">
-    <h1>Admin Login 🔐</h1>
-    <p>Sign in using your registered administrator account.</p>
+<section id="loginSection" class="card login">
+  <h1>Admin Login 🔐</h1>
+  <p>Sign in using your registered administrator account.</p>
 
-    <form id="loginForm">
-      <label for="email">Admin Email</label>
-      <input id="email" type="email" required
-        autocomplete="username" placeholder="Enter admin email">
+  <form id="loginForm">
+    <label for="email">Admin Email</label>
+    <input id="email" type="email" required
+      autocomplete="username" placeholder="Enter admin email">
 
-      <label for="password">Password</label>
-      <input id="password" type="password" required
-        autocomplete="current-password" placeholder="Enter password">
+    <label for="password">Password</label>
+    <input id="password" type="password" required
+      autocomplete="current-password" placeholder="Enter password">
 
-      <button class="btn full" id="loginButton" type="submit">
-        Secure Admin Login
-      </button>
-    </form>
+    <button class="btn full" id="loginButton" type="submit">
+      Secure Admin Login
+    </button>
+  </form>
 
-    <div id="loginMessage" class="message" aria-live="polite"></div>
-  </section>
+  <div id="loginMessage" class="message" aria-live="polite"></div>
+</section>
 
-  <!-- DASHBOARD -->
-  <section id="dashboard">
+<section id="dashboard">
 
+  <div class="header">
+    <div>
+      <h1>Admin Dashboard</h1>
+      <p>Welcome to EcoTrack Report Management.</p>
+    </div>
+    <button class="btn secondary" id="logoutButton">Logout</button>
+  </div>
+
+  <p id="dashboardMessage" class="message">
+    Connecting to reports...
+  </p>
+
+  <div class="stats">
+    <div class="card stat">
+      <strong id="totalCount">0</strong>
+      <small>Total Reports</small>
+    </div>
+    <div class="card stat">
+      <strong id="pendingCount">0</strong>
+      <small>Pending</small>
+    </div>
+    <div class="card stat">
+      <strong id="progressCount">0</strong>
+      <small>In Progress</small>
+    </div>
+    <div class="card stat">
+      <strong id="resolvedCount">0</strong>
+      <small>Resolved</small>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>📊 Report Analytics</h2>
+
+    <div class="chart-row">
+      <span>Pending</span>
+      <div class="track"><div class="bar" id="pendingBar"></div></div>
+      <span id="pendingPercent">0%</span>
+    </div>
+
+    <div class="chart-row">
+      <span>In Progress</span>
+      <div class="track"><div class="bar" id="progressBar"></div></div>
+      <span id="progressPercent">0%</span>
+    </div>
+
+    <div class="chart-row">
+      <span>Resolved</span>
+      <div class="track"><div class="bar" id="resolvedBar"></div></div>
+      <span id="resolvedPercent">0%</span>
+    </div>
+  </div>
+
+  <!-- SEARCH AND FILTERS -->
+
+  <div class="card section">
+    <h2>🔎 Search & Filter Reports</h2>
+
+    <label for="searchReports">Search Reports</label>
+    <input type="search" id="searchReports"
+      placeholder="Search location, description or waste type...">
+
+    <div class="filter-grid">
+
+      <div>
+        <label for="statusFilter">Filter by Status</label>
+        <select id="statusFilter">
+          <option value="All">All Statuses</option>
+          <option value="Pending">Pending</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="wasteFilter">Filter by Waste Type</label>
+        <select id="wasteFilter">
+          <option value="All">All Waste Types</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="dateFilter">Filter by Date</label>
+        <input type="date" id="dateFilter">
+      </div>
+
+    </div>
+
+    <button class="btn secondary full" id="clearFilters">
+      Clear All Filters
+    </button>
+
+    <p class="filter-count" id="filterCount">
+      Showing 0 reports
+    </p>
+  </div>
+
+  <!-- ALL REPORTS -->
+
+  <div class="section">
     <div class="header">
       <div>
-        <h1>Admin Dashboard</h1>
-        <p>Welcome to EcoTrack Report Management.</p>
+        <h2>All Waste Reports</h2>
+        <p>Manage community waste submissions.</p>
       </div>
-      <button class="btn secondary" id="logoutButton">
-        Logout
+      <button class="btn secondary" id="refreshButton">
+        Refresh
       </button>
     </div>
 
-    <p id="dashboardMessage" class="message">
-      Connecting to reports...
-    </p>
-
-    <div class="stats">
-      <div class="card stat">
-        <strong id="totalCount">0</strong>
-        <small>Total Reports</small>
-      </div>
-      <div class="card stat">
-        <strong id="pendingCount">0</strong>
-        <small>Pending</small>
-      </div>
-      <div class="card stat">
-        <strong id="progressCount">0</strong>
-        <small>In Progress</small>
-      </div>
-      <div class="card stat">
-        <strong id="resolvedCount">0</strong>
-        <small>Resolved</small>
-      </div>
+    <div class="report-list" id="adminReports">
+      <div class="card empty">Loading reports...</div>
     </div>
+  </div>
 
-    <div class="card section">
-      <h2>📊 Report Analytics</h2>
-
-      <div class="chart-row">
-        <span>Pending</span>
-        <div class="track"><div class="bar" id="pendingBar"></div></div>
-        <span id="pendingPercent">0%</span>
-      </div>
-
-      <div class="chart-row">
-        <span>In Progress</span>
-        <div class="track"><div class="bar" id="progressBar"></div></div>
-        <span id="progressPercent">0%</span>
-      </div>
-
-      <div class="chart-row">
-        <span>Resolved</span>
-        <div class="track"><div class="bar" id="resolvedBar"></div></div>
-        <span id="resolvedPercent">0%</span>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="header">
-        <div>
-          <h2>All Waste Reports</h2>
-          <p>Manage community waste submissions.</p>
-        </div>
-        <button class="btn secondary" id="refreshButton">
-          Refresh
-        </button>
-      </div>
-
-      <div class="report-list" id="adminReports">
-        <div class="card empty">Loading reports...</div>
-      </div>
-    </div>
-
-  </section>
+</section>
 </main>
 
 <footer>
@@ -291,7 +347,7 @@ import {
   deleteDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-// Your existing EcoTrack Firebase configuration
+// FIREBASE CONFIGURATION
 
 const firebaseConfig = {
   apiKey: "AIzaSyB1PrsWf-a2SVPQVDhhhbLsRH-nwZt8Z8E",
@@ -311,6 +367,8 @@ const db = getFirestore(app);
 
 const reportsRef = collection(db, "waste_reports");
 
+// ELEMENTS
+
 const loginSection = document.getElementById("loginSection");
 const dashboard = document.getElementById("dashboard");
 const loginForm = document.getElementById("loginForm");
@@ -319,9 +377,17 @@ const loginMessage = document.getElementById("loginMessage");
 const dashboardMessage = document.getElementById("dashboardMessage");
 const adminReports = document.getElementById("adminReports");
 
+const searchInput = document.getElementById("searchReports");
+const statusFilter = document.getElementById("statusFilter");
+const wasteFilter = document.getElementById("wasteFilter");
+const dateFilter = document.getElementById("dateFilter");
+const filterCount = document.getElementById("filterCount");
+
 let unsubscribeReports = null;
 let currentReports = [];
 let busy = false;
+
+// LOGIN DISPLAY
 
 function showLogin(message = "") {
   loginSection.style.display = "block";
@@ -334,6 +400,8 @@ function showDashboard() {
   dashboard.style.display = "block";
 }
 
+// DATE FORMAT
+
 function formatDate(timestamp) {
   if (timestamp && typeof timestamp.toDate === "function") {
     return timestamp.toDate().toLocaleString();
@@ -341,7 +409,22 @@ function formatDate(timestamp) {
   return "Recently submitted";
 }
 
-// Login
+// DATE FOR FILTERING
+
+function getLocalDate(timestamp) {
+  if (!timestamp || typeof timestamp.toDate !== "function") {
+    return "";
+  }
+
+  const date = timestamp.toDate();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+// LOGIN
 
 loginForm.addEventListener("submit", async event => {
   event.preventDefault();
@@ -385,7 +468,7 @@ loginForm.addEventListener("submit", async event => {
   }
 });
 
-// Live report listener
+// LIVE FIRESTORE LISTENER
 
 function startReportListener() {
   if (unsubscribeReports) return;
@@ -394,6 +477,7 @@ function startReportListener() {
 
   unsubscribeReports = onSnapshot(
     reportsRef,
+
     snapshot => {
       currentReports = snapshot.docs.map(item => ({
         id: item.id,
@@ -406,8 +490,10 @@ function startReportListener() {
         return bt - at;
       });
 
+      updateWasteOptions();
       renderDashboard();
     },
+
     error => {
       console.error(error);
       dashboardMessage.textContent =
@@ -417,7 +503,37 @@ function startReportListener() {
   );
 }
 
-// Dashboard statistics
+// AUTOMATIC WASTE TYPE OPTIONS
+
+function updateWasteOptions() {
+  const selected = wasteFilter.value;
+
+  const types = [
+    ...new Set(
+      currentReports
+        .map(item => item.wasteType)
+        .filter(value => typeof value === "string" && value.trim())
+    )
+  ].sort((a, b) => a.localeCompare(b));
+
+  wasteFilter.replaceChildren();
+
+  const allOption = document.createElement("option");
+  allOption.value = "All";
+  allOption.textContent = "All Waste Types";
+  wasteFilter.append(allOption);
+
+  types.forEach(type => {
+    const option = document.createElement("option");
+    option.value = type;
+    option.textContent = type;
+    wasteFilter.append(option);
+  });
+
+  wasteFilter.value = types.includes(selected) ? selected : "All";
+}
+
+// DASHBOARD STATISTICS
 
 function renderDashboard() {
   const total = currentReports.length;
@@ -440,9 +556,13 @@ function renderDashboard() {
   document.getElementById("resolvedCount").textContent = resolved;
 
   function updateBar(name, count) {
-    const percent = total ? Math.round(count / total * 100) : 0;
+    const percent = total
+      ? Math.round(count / total * 100)
+      : 0;
 
-    document.getElementById(name + "Bar").style.width = percent + "%";
+    document.getElementById(name + "Bar").style.width =
+      percent + "%";
+
     document.getElementById(name + "Percent").textContent =
       percent + "%";
   }
@@ -454,20 +574,70 @@ function renderDashboard() {
   renderReports();
 }
 
-// Display reports
+// FILTER REPORTS
+
+function getFilteredReports() {
+  const search = searchInput.value.trim().toLowerCase();
+  const selectedStatus = statusFilter.value;
+  const selectedWaste = wasteFilter.value;
+  const selectedDate = dateFilter.value;
+
+  return currentReports.filter(item => {
+
+    const location = String(item.location || "").toLowerCase();
+    const description = String(item.description || "").toLowerCase();
+    const wasteType = String(item.wasteType || "").toLowerCase();
+    const status = item.status || "Pending";
+
+    const matchesSearch =
+      !search ||
+      location.includes(search) ||
+      description.includes(search) ||
+      wasteType.includes(search);
+
+    const matchesStatus =
+      selectedStatus === "All" ||
+      status === selectedStatus;
+
+    const matchesWaste =
+      selectedWaste === "All" ||
+      item.wasteType === selectedWaste;
+
+    const matchesDate =
+      !selectedDate ||
+      getLocalDate(item.createdAt) === selectedDate;
+
+    return (
+      matchesSearch &&
+      matchesStatus &&
+      matchesWaste &&
+      matchesDate
+    );
+  });
+}
+
+// DISPLAY REPORTS
 
 function renderReports() {
   adminReports.replaceChildren();
 
-  if (!currentReports.length) {
+  const filteredReports = getFilteredReports();
+
+  filterCount.textContent =
+    `Showing ${filteredReports.length} of ${currentReports.length} reports`;
+
+  if (!filteredReports.length) {
     const empty = document.createElement("div");
     empty.className = "card empty";
-    empty.textContent = "No waste reports have been submitted yet.";
+    empty.textContent = currentReports.length
+      ? "No reports match your selected filters."
+      : "No waste reports have been submitted yet.";
+
     adminReports.append(empty);
     return;
   }
 
-  currentReports.forEach(item => {
+  filteredReports.forEach(item => {
     const card = document.createElement("article");
     card.className = "report";
 
@@ -488,7 +658,8 @@ function renderReports() {
     date.textContent = "Submitted: " + formatDate(item.createdAt);
 
     const statusText = document.createElement("p");
-    statusText.textContent = "Current status: " + (item.status || "Pending");
+    statusText.textContent =
+      "Current status: " + (item.status || "Pending");
 
     info.append(title, description, date, statusText);
     top.append(info);
@@ -496,6 +667,8 @@ function renderReports() {
 
     const actions = document.createElement("div");
     actions.className = "report-actions";
+
+    // STATUS SELECT
 
     const select = document.createElement("select");
 
@@ -510,6 +683,8 @@ function renderReports() {
       "Pending", "In Progress", "Resolved"
     ].includes(item.status) ? item.status : "Pending";
 
+    // UPDATE STATUS BUTTON
+
     const updateButton = document.createElement("button");
     updateButton.className = "btn";
     updateButton.textContent = "Update Status";
@@ -521,23 +696,35 @@ function renderReports() {
         await updateDoc(doc(db, "waste_reports", item.id), {
           status: select.value
         });
-        dashboardMessage.textContent = "Report status updated successfully.";
+
+        dashboardMessage.textContent =
+          "Report status updated successfully.";
+
+        dashboardMessage.className = "message";
+
       } catch (error) {
         console.error(error);
+
         dashboardMessage.textContent =
           "Could not update report. Please try again.";
+
         dashboardMessage.className = "message error";
+
       } finally {
         updateButton.disabled = false;
       }
     });
+
+    // DELETE BUTTON
 
     const deleteButton = document.createElement("button");
     deleteButton.className = "btn red";
     deleteButton.textContent = "Delete";
 
     deleteButton.addEventListener("click", async () => {
-      if (!confirm("Are you sure you want to permanently delete this report?")) {
+      if (!confirm(
+        "Are you sure you want to permanently delete this report?"
+      )) {
         return;
       }
 
@@ -545,13 +732,20 @@ function renderReports() {
 
       try {
         await deleteDoc(doc(db, "waste_reports", item.id));
-        dashboardMessage.textContent = "Report deleted successfully.";
+
+        dashboardMessage.textContent =
+          "Report deleted successfully.";
+
         dashboardMessage.className = "message";
+
       } catch (error) {
         console.error(error);
+
         dashboardMessage.textContent =
           "Could not delete report. Please try again.";
+
         dashboardMessage.className = "message error";
+
       } finally {
         deleteButton.disabled = false;
       }
@@ -563,12 +757,31 @@ function renderReports() {
   });
 }
 
-// Authentication state
+// FILTER EVENT LISTENERS
+
+searchInput.addEventListener("input", renderReports);
+statusFilter.addEventListener("change", renderReports);
+wasteFilter.addEventListener("change", renderReports);
+dateFilter.addEventListener("change", renderReports);
+
+// CLEAR FILTERS
+
+document.getElementById("clearFilters").addEventListener("click", () => {
+  searchInput.value = "";
+  statusFilter.value = "All";
+  wasteFilter.value = "All";
+  dateFilter.value = "";
+
+  renderReports();
+});
+
+// AUTHENTICATION STATE
 
 onAuthStateChanged(auth, user => {
   if (user && user.uid === ADMIN_UID && !user.isAnonymous) {
     showDashboard();
     startReportListener();
+
   } else {
     showLogin(
       user
@@ -582,35 +795,51 @@ onAuthStateChanged(auth, user => {
     }
 
     currentReports = [];
+    adminReports.replaceChildren();
   }
 });
 
-// Logout
+// LOGOUT
 
-document.getElementById("logoutButton").addEventListener("click", async () => {
-  try {
-    if (unsubscribeReports) {
-      unsubscribeReports();
-      unsubscribeReports = null;
+document.getElementById("logoutButton").addEventListener(
+  "click",
+  async () => {
+    try {
+      if (unsubscribeReports) {
+        unsubscribeReports();
+        unsubscribeReports = null;
+      }
+
+      await signOut(auth);
+
+      showLogin("You have been logged out.");
+      loginMessage.className = "message";
+
+    } catch (error) {
+      console.error(error);
+
+      dashboardMessage.textContent =
+        "Logout failed. Please try again.";
     }
-
-    await signOut(auth);
-    showLogin("You have been logged out.");
-    loginMessage.className = "message";
-  } catch (error) {
-    console.error(error);
-    dashboardMessage.textContent = "Logout failed. Please try again.";
   }
-});
+);
 
-// Refresh
+// REFRESH
 
-document.getElementById("refreshButton").addEventListener("click", () => {
-  if (auth.currentUser?.uid === ADMIN_UID && !auth.currentUser.isAnonymous) {
-    renderDashboard();
-    dashboardMessage.textContent = "Dashboard refreshed.";
+document.getElementById("refreshButton").addEventListener(
+  "click",
+  () => {
+    if (
+      auth.currentUser?.uid === ADMIN_UID &&
+      !auth.currentUser.isAnonymous
+    ) {
+      renderDashboard();
+
+      dashboardMessage.textContent =
+        "Dashboard refreshed.";
+    }
   }
-});
+);
 
 </script>
 </body>
