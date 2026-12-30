@@ -139,7 +139,7 @@ textarea {resize:vertical;min-height:90px}
 }
 .connection {font-size:13px;color:var(--muted);text-align:center;margin-bottom:18px}
 
-/* Optimized manual map picker */
+/* Optimized manual map */
 .map-instructions {
  color:var(--muted);
  font-size:13px;
@@ -154,14 +154,8 @@ textarea {resize:vertical;min-height:90px}
  position:relative;
  z-index:1;
  background:#dce8df;
- contain:layout paint;
 }
-#locationMap .leaflet-tile {
- outline:1px solid transparent;
-}
-#locationMap .leaflet-control-attribution {
- font-size:10px;
-}
+#locationMap .leaflet-control-attribution {font-size:10px}
 .map-coordinates {
  margin-top:12px;
  padding:13px;
@@ -194,7 +188,12 @@ textarea {resize:vertical;min-height:90px}
  margin-top:8px;
  min-height:20px;
 }
-footer {padding:30px 8%;border-top:1px solid var(--line);text-align:center;color:var(--muted)}
+footer {
+ padding:30px 8%;
+ border-top:1px solid var(--line);
+ text-align:center;
+ color:var(--muted);
+}
 
 @media(max-width:750px) {
  .navlinks {
@@ -312,10 +311,8 @@ footer {padding:30px 8%;border-top:1px solid var(--line);text-align:center;color
   </p>
 
   <form id="reportForm">
-
    <label for="place">Location / Area</label>
-   <input id="place" required maxlength="100"
-   placeholder="Example: Sector 5, Noida">
+   <input id="place" required maxlength="100" placeholder="Example: Sector 5, Noida">
 
    <label>Select Exact Location on Map</label>
    <p class="map-instructions">
@@ -347,13 +344,9 @@ footer {padding:30px 8%;border-top:1px solid var(--line);text-align:center;color
    </select>
 
    <label for="details">Describe the issue</label>
-   <textarea id="details" required maxlength="500"
-   placeholder="Describe the waste problem..."></textarea>
+   <textarea id="details" required maxlength="500" placeholder="Describe the waste problem..."></textarea>
 
-   <button class="btn" id="submitButton" type="submit" disabled>
-    Connecting...
-   </button>
-
+   <button class="btn" id="submitButton" type="submit" disabled>Connecting...</button>
    <div class="result" id="message" aria-live="polite"></div>
   </form>
  </div>
@@ -393,12 +386,8 @@ footer {padding:30px 8%;border-top:1px solid var(--line);text-align:center;color
  <div class="card points" style="margin-top:25px">
   <h2>Community Green Journey</h2>
   <strong id="score">0</strong>
-  <p style="color:var(--muted)">
-   Illustrative points: 10 per report, not redeemable rewards.
-  </p>
-  <p style="margin-top:12px;color:var(--green)">
-   Keep making a difference!
-  </p>
+  <p style="color:var(--muted)">Illustrative points: 10 per report, not redeemable rewards.</p>
+  <p style="margin-top:12px;color:var(--green)">Keep making a difference!</p>
  </div>
 </section>
 
@@ -412,7 +401,6 @@ footer {padding:30px 8%;border-top:1px solid var(--line);text-align:center;color
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script type="module">
-
 import { initializeApp }
 from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 
@@ -431,7 +419,6 @@ import {
  limit
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-
 const firebaseConfig = {
  apiKey: "AIzaSyB1PrsWf-a2SVPQVDhhhbLsRH-nwZt8Z8E",
  authDomain: "ecotrack-smart.firebaseapp.com",
@@ -441,7 +428,6 @@ const firebaseConfig = {
  appId: "1:199217479232:web:e09d57311d6ae697bf69a5",
  measurementId: "G-DRBET8S5SK"
 };
-
 
 // Firebase initialization
 
@@ -461,7 +447,6 @@ const reportsBox = document.getElementById("reports");
 let connected = false;
 let unsubscribeReports = null;
 
-
 // Optimized manual map picker
 
 let selectedLatitude = null;
@@ -471,21 +456,18 @@ let selectedMarker = null;
 const latitudeText = document.getElementById("latitudeText");
 const longitudeText = document.getElementById("longitudeText");
 const mapStatus = document.getElementById("mapStatus");
+const mapContainer = document.getElementById("locationMap");
 
 const locationMap = L.map("locationMap", {
  zoomAnimation: false,
  fadeAnimation: false,
  markerZoomAnimation: false,
  inertia: false,
- preferCanvas: true,
  zoomControl: true,
- updateWhenIdle: true,
- updateWhenZooming: false,
- keepBuffer: 3
+ preferCanvas: true
 }).setView([22.5, 79], 5);
 
-
-// Load map tiles
+// Tile loading optimization
 
 const mapTiles = L.tileLayer(
  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -494,64 +476,43 @@ const mapTiles = L.tileLayer(
   maxZoom: 19,
   updateWhenIdle: true,
   updateWhenZooming: false,
-  keepBuffer: 3,
+  keepBuffer: 2,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
  }
 );
 
 mapTiles.addTo(locationMap);
 
-
-// Manual map selection
+// Manual map pin selection
 
 function selectMapLocation(latitude, longitude) {
-
  selectedLatitude = Number(latitude);
  selectedLongitude = Number(longitude);
 
+ const position = [selectedLatitude, selectedLongitude];
+
  if (selectedMarker) {
-
-  selectedMarker.setLatLng([
-   selectedLatitude,
-   selectedLongitude
-  ]);
-
+  selectedMarker.setLatLng(position);
  } else {
-
-  selectedMarker = L.marker([
-   selectedLatitude,
-   selectedLongitude
-  ], {
+  selectedMarker = L.marker(position, {
    draggable: false,
    riseOnHover: false,
    keyboard: true
   }).addTo(locationMap);
-
  }
 
  latitudeText.textContent = selectedLatitude.toFixed(6);
  longitudeText.textContent = selectedLongitude.toFixed(6);
-
  mapStatus.textContent = "✓ Location selected successfully.";
 }
 
-
-// Select a point by tapping the map
-
-locationMap.on("click", function(event) {
-
- selectMapLocation(
-  event.latlng.lat,
-  event.latlng.lng
- );
-
+locationMap.on("click", event => {
+ selectMapLocation(event.latlng.lat, event.latlng.lng);
 });
-
 
 // Clear selected pin
 
 document.getElementById("clearPinButton").addEventListener("click", () => {
-
  if (selectedMarker) {
   locationMap.removeLayer(selectedMarker);
   selectedMarker = null;
@@ -562,53 +523,71 @@ document.getElementById("clearPinButton").addEventListener("click", () => {
 
  latitudeText.textContent = "Not selected";
  longitudeText.textContent = "Not selected";
-
  mapStatus.textContent = "Please select a location on the map.";
-
 });
 
-
-// Return to India without clearing selected pin
+// India view
 
 document.getElementById("indiaViewButton").addEventListener("click", () => {
-
- locationMap.setView([22.5, 79], 5, {
-  animate: false
- });
-
+ locationMap.setView([22.5, 79], 5, { animate: false });
 });
 
+// Efficient map resizing
 
-// Resize map only when its container changes size
+let previousWidth = 0;
+let previousHeight = 0;
+let resizeFrame = null;
 
-if ("ResizeObserver" in window) {
+function refreshMapSize() {
+ if (resizeFrame !== null) {
+  cancelAnimationFrame(resizeFrame);
+ }
 
- const mapResizeObserver = new ResizeObserver(() => {
+ resizeFrame = requestAnimationFrame(() => {
+  resizeFrame = null;
+
+  const width = mapContainer.clientWidth;
+  const height = mapContainer.clientHeight;
+
+  if (!width || !height) return;
+
+  if (width === previousWidth && height === previousHeight) {
+   return;
+  }
+
+  previousWidth = width;
+  previousHeight = height;
 
   locationMap.invalidateSize({
    animate: false,
    pan: false
   });
-
  });
-
- mapResizeObserver.observe(
-  document.getElementById("locationMap")
- );
-
-} else {
-
- window.addEventListener("load", () => {
-
-  locationMap.invalidateSize({
-   animate: false,
-   pan: false
-  });
-
- });
-
 }
 
+if ("ResizeObserver" in window) {
+ const mapResizeObserver = new ResizeObserver(refreshMapSize);
+ mapResizeObserver.observe(mapContainer);
+} else {
+ window.addEventListener("resize", refreshMapSize);
+}
+
+// Correct map size when it first becomes visible
+
+if ("IntersectionObserver" in window) {
+ const mapVisibilityObserver = new IntersectionObserver(entries => {
+  if (entries.some(entry => entry.isIntersecting)) {
+   refreshMapSize();
+   mapVisibilityObserver.disconnect();
+  }
+ }, { threshold: 0.05 });
+
+ mapVisibilityObserver.observe(mapContainer);
+} else {
+ window.addEventListener("load", refreshMapSize);
+}
+
+refreshMapSize();
 
 // Connection status
 
@@ -624,20 +603,18 @@ function safeDate(value) {
  return "Recently submitted";
 }
 
-
 // Display reports
 
 function renderReports(snapshot) {
-
  const items = snapshot.docs.map(doc => ({
   id: doc.id,
   ...doc.data()
  }));
 
- items.sort((a,b) => {
+ items.sort((a, b) => {
   const at = a.createdAt?.toMillis?.() || 0;
   const bt = b.createdAt?.toMillis?.() || 0;
-  return bt-at;
+  return bt - at;
  });
 
  const total = items.length;
@@ -657,7 +634,6 @@ function renderReports(snapshot) {
  }
 
  items.forEach(item => {
-
   const card = document.createElement("div");
   card.className = "report-item";
 
@@ -683,7 +659,6 @@ function renderReports(snapshot) {
    typeof item.latitude === "number" &&
    typeof item.longitude === "number"
   ) {
-
    const mapLink = document.createElement("a");
 
    mapLink.href =
@@ -698,7 +673,6 @@ function renderReports(snapshot) {
    mapLink.style.fontSize = "13px";
 
    info.append(mapLink);
-
   }
 
   const status = document.createElement("span");
@@ -708,18 +682,13 @@ function renderReports(snapshot) {
 
   card.append(info, status);
   reportsBox.append(card);
-
  });
-
 }
-
 
 // Start application
 
 async function startEcoTrack() {
-
  try {
-
   await signInAnonymously(auth);
 
   connected = true;
@@ -742,7 +711,6 @@ async function startEcoTrack() {
   );
 
  } catch(error) {
-
   console.error("Firebase connection error:", error);
 
   submitButton.disabled = true;
@@ -753,16 +721,12 @@ async function startEcoTrack() {
   } else {
    showError("Connection failed. Check Firebase settings and internet.");
   }
-
  }
-
 }
-
 
 // Submit waste report
 
 form.addEventListener("submit", async event => {
-
  event.preventDefault();
 
  if (!connected) {
@@ -770,14 +734,9 @@ form.addEventListener("submit", async event => {
   return;
  }
 
- const location =
-  document.getElementById("place").value.trim();
-
- const wasteType =
-  document.getElementById("type").value;
-
- const description =
-  document.getElementById("details").value.trim();
+ const location = document.getElementById("place").value.trim();
+ const wasteType = document.getElementById("type").value;
+ const description = document.getElementById("details").value.trim();
 
  if (!location || !wasteType || !description) {
   message.textContent = "Please complete all fields.";
@@ -789,23 +748,18 @@ form.addEventListener("submit", async event => {
   return;
  }
 
- if (
-  selectedLatitude === null ||
-  selectedLongitude === null
- ) {
-
+ if (selectedLatitude === null || selectedLongitude === null) {
   message.textContent =
    "Please select the waste location on the map before submitting.";
 
   mapStatus.textContent = "⚠ A map pin is required.";
 
-  document.getElementById("locationMap").scrollIntoView({
+  mapContainer.scrollIntoView({
    behavior: "smooth",
    block: "center"
   });
 
   return;
-
  }
 
  submitButton.disabled = true;
@@ -813,17 +767,14 @@ form.addEventListener("submit", async event => {
  message.textContent = "";
 
  try {
-
   await addDoc(reportsRef, {
-
-   location: location,
-   wasteType: wasteType,
-   description: description,
+   location,
+   wasteType,
+   description,
    latitude: selectedLatitude,
    longitude: selectedLongitude,
    status: "Pending",
    createdAt: serverTimestamp()
-
   });
 
   message.textContent =
@@ -841,32 +792,26 @@ form.addEventListener("submit", async event => {
 
   latitudeText.textContent = "Not selected";
   longitudeText.textContent = "Not selected";
-
   mapStatus.textContent = "Please select a location on the map.";
 
  } catch(error) {
-
   console.error("Submission error:", error);
 
   message.textContent =
    "Submission failed. Please check your connection and Firestore security rules.";
 
  } finally {
-
   submitButton.disabled = false;
   submitButton.textContent = "Submit Report →";
-
  }
-
 });
-
 
 startEcoTrack();
 
 window.addEventListener("beforeunload", () => {
  if (unsubscribeReports) unsubscribeReports();
 });
-
 </script>
+
 </body>
 </html>
