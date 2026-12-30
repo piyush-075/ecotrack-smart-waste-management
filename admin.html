@@ -145,6 +145,11 @@ input::placeholder {color:#718879}
 input[type="date"] {color-scheme:dark}
 
 .btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  text-decoration:none;
   border:1px solid transparent;
   border-radius:9px;
   padding:11px 17px;
@@ -485,6 +490,10 @@ footer {
   font-size:14px;
 }
 
+.detail-map-link {
+  margin-top:8px;
+}
+
 .modal-close-bottom {
   width:100%;
   margin-top:20px;
@@ -516,7 +525,8 @@ footer {
   .header > button {margin-top:3px}
   .report-actions {align-items:stretch}
   .report-actions button,
-  .report-actions select {width:100%;max-width:none}
+  .report-actions select,
+  .report-actions a {width:100%;max-width:none}
   .chart-row {
     grid-template-columns:85px 1fr 35px;
     gap:7px;
@@ -830,6 +840,43 @@ function showDashboard() {
   dashboard.style.display = "block";
 }
 
+/* LOCATION HELPERS */
+
+function getMapUrl(item) {
+  const lat = Number(item.latitude);
+  const lng = Number(item.longitude);
+
+  if (
+    item.latitude === undefined ||
+    item.latitude === null ||
+    item.longitude === undefined ||
+    item.longitude === null ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 || lat > 90 ||
+    lng < -180 || lng > 180
+  ) {
+    return null;
+  }
+
+  return `https://www.google.com/maps?q=${lat},${lng}`;
+}
+
+function createMapLink(item, label = "📍 View Location") {
+  const url = getMapUrl(item);
+
+  if (!url) return null;
+
+  const link = document.createElement("a");
+  link.className = "btn secondary";
+  link.textContent = label;
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+
+  return link;
+}
+
 function getTimestampMillis(timestamp) {
   if (timestamp && typeof timestamp.toMillis === "function") {
     return timestamp.toMillis();
@@ -865,7 +912,6 @@ function getLocalDate(timestamp) {
 
 /*
   Prepare cached values once when Firestore data changes.
-  Search and date filters reuse these values.
 */
 
 function prepareReport(id, data) {
@@ -921,6 +967,35 @@ function openReportDetails(item) {
   addDetail("DESCRIPTION", item.description || "No description provided");
   addDetail("CURRENT STATUS", item.status || "Pending");
   addDetail("SUBMISSION DATE", formatDate(item.createdAt));
+
+  const mapUrl = getMapUrl(item);
+
+  if (mapUrl) {
+    addDetail("LATITUDE", Number(item.latitude).toFixed(6));
+    addDetail("LONGITUDE", Number(item.longitude).toFixed(6));
+
+    const mapContainer = document.createElement("div");
+    mapContainer.className = "detail-item";
+
+    const heading = document.createElement("small");
+    heading.textContent = "EXACT MAP LOCATION";
+
+    const mapLink = createMapLink(
+      item,
+      "📍 Open in Google Maps"
+    );
+
+    mapLink.classList.add("detail-map-link");
+
+    mapContainer.append(heading, mapLink);
+    detailsContent.append(mapContainer);
+
+  } else {
+    addDetail(
+      "MAP LOCATION",
+      "Coordinates are not available for this report."
+    );
+  }
 
   detailsModal.classList.add("show");
   document.getElementById("closeModal").focus();
@@ -1016,12 +1091,6 @@ function startReportListener() {
     reportsRef,
 
     snapshot => {
-      /*
-        Keep the complete collection.
-        No limit is applied, so totals and exports
-        are not silently restricted.
-      */
-
       currentReports = snapshot.docs.map(document => {
         return prepareReport(
           document.id,
@@ -1226,10 +1295,7 @@ function renderMonthlyAnalytics(monthCounts) {
   container.append(fragment);
 }
 
-/*
-  All analytics are calculated in one pass
-  whenever the Firestore snapshot changes.
-*/
+/* ANALYTICS CALCULATION */
 
 function renderAnalytics() {
   const total = currentReports.length;
@@ -1357,6 +1423,10 @@ function createReportCard(item) {
     openReportDetails(item);
   });
 
+  /* VIEW LOCATION */
+
+  const mapLink = createMapLink(item);
+
   /* STATUS SELECT */
 
   const select = document.createElement("select");
@@ -1455,8 +1525,13 @@ function createReportCard(item) {
     }
   });
 
+  actions.append(viewButton);
+
+  if (mapLink) {
+    actions.append(mapLink);
+  }
+
   actions.append(
-    viewButton,
     select,
     updateButton,
     deleteButton
@@ -1467,7 +1542,7 @@ function createReportCard(item) {
   return card;
 }
 
-/* OPTIMIZED REPORT RENDERING */
+/* REPORT RENDERING */
 
 function renderReports() {
   const filteredReports = getFilteredReports();
@@ -1567,7 +1642,10 @@ document.getElementById("exportButton").addEventListener(
       "Waste Type",
       "Description",
       "Status",
-      "Submitted Date"
+      "Submitted Date",
+      "Latitude",
+      "Longitude",
+      "Google Maps Link"
     ];
 
     function escapeCSV(value) {
@@ -1587,7 +1665,10 @@ document.getElementById("exportButton").addEventListener(
       item.wasteType || "",
       item.description || "",
       item._status,
-      formatDate(item.createdAt)
+      formatDate(item.createdAt),
+      item.latitude ?? "",
+      item.longitude ?? "",
+      getMapUrl(item) || ""
     ]);
 
     const csvContent = [
