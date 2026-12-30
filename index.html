@@ -139,7 +139,7 @@ textarea {resize:vertical;min-height:90px}
 }
 .connection {font-size:13px;color:var(--muted);text-align:center;margin-bottom:18px}
 
-/* Optimized manual map */
+/* Manual map */
 .map-instructions {
  color:var(--muted);
  font-size:13px;
@@ -188,11 +188,240 @@ textarea {resize:vertical;min-height:90px}
  margin-top:8px;
  min-height:20px;
 }
+
+/* EcoTrack acknowledgement receipt */
+
+.receipt-overlay {
+ position:fixed;
+ inset:0;
+ z-index:5000;
+ background:rgba(0,0,0,.82);
+ display:none;
+ align-items:center;
+ justify-content:center;
+ padding:15px;
+ overflow-y:auto;
+}
+
+.receipt-overlay.show {
+ display:flex;
+}
+
+.receipt {
+ width:100%;
+ max-width:520px;
+ max-height:90vh;
+ overflow-y:auto;
+ background:#f7fff8;
+ color:#153b27;
+ border-radius:16px;
+ padding:27px;
+ box-shadow:0 20px 70px #0009;
+}
+
+.receipt-header {
+ text-align:center;
+ border-bottom:2px dashed #a8cdb3;
+ padding-bottom:18px;
+}
+
+.receipt-logo {
+ font-size:28px;
+ font-weight:900;
+ color:#16834b;
+}
+
+.receipt-subtitle {
+ font-size:12px;
+ letter-spacing:2px;
+ font-weight:800;
+ color:#496e55;
+}
+
+.receipt-success {
+ display:inline-block;
+ margin-top:12px;
+ background:#d9f7e2;
+ color:#126b37;
+ padding:6px 14px;
+ border-radius:30px;
+ font-size:12px;
+ font-weight:800;
+}
+
+.receipt-thanks {
+ text-align:center;
+ padding:20px 0 15px;
+}
+
+.receipt-thanks h2 {
+ font-size:25px;
+ color:#146b3b;
+}
+
+.receipt-thanks p {
+ color:#52715b;
+ font-size:14px;
+ margin-top:5px;
+}
+
+.receipt-id-box {
+ background:#e6f5e9;
+ border:1px dashed #75b58b;
+ border-radius:10px;
+ padding:13px;
+ text-align:center;
+ margin:12px 0 18px;
+}
+
+.receipt-id-box small {
+ display:block;
+ color:#52715b;
+ font-size:11px;
+ font-weight:800;
+ letter-spacing:1px;
+}
+
+.receipt-id {
+ display:block;
+ font-size:14px;
+ font-weight:900;
+ color:#146b3b;
+ overflow-wrap:anywhere;
+ margin-top:5px;
+}
+
+.receipt-details {
+ border-top:1px solid #d4e5d8;
+ border-bottom:1px solid #d4e5d8;
+ padding:12px 0;
+}
+
+.receipt-row {
+ display:flex;
+ justify-content:space-between;
+ gap:12px;
+ padding:7px 0;
+ font-size:13px;
+}
+
+.receipt-row span:first-child {
+ color:#64806b;
+}
+
+.receipt-row strong {
+ text-align:right;
+ overflow-wrap:anywhere;
+ max-width:65%;
+}
+
+.receipt-appreciation {
+ background:#eaf7ed;
+ border-left:4px solid #299653;
+ border-radius:8px;
+ padding:15px;
+ margin-top:18px;
+ text-align:center;
+}
+
+.receipt-appreciation h3 {
+ color:#16713d;
+ font-size:16px;
+ margin-bottom:7px;
+}
+
+.receipt-appreciation p {
+ color:#466d50;
+ font-size:13px;
+}
+
+.receipt-footer {
+ text-align:center;
+ color:#68816e;
+ font-size:11px;
+ margin-top:18px;
+}
+
+.receipt-actions {
+ display:flex;
+ flex-wrap:wrap;
+ gap:9px;
+ margin-top:20px;
+}
+
+.receipt-actions button {
+ flex:1;
+ min-width:110px;
+ padding:11px 12px;
+ border:0;
+ border-radius:8px;
+ font-weight:800;
+}
+
+.receipt-print {
+ background:#16834b;
+ color:white;
+}
+
+.receipt-copy {
+ background:#e1f1e5;
+ color:#146b3b;
+}
+
+.receipt-close {
+ background:#e8eeee;
+ color:#344d3b;
+}
+
 footer {
  padding:30px 8%;
  border-top:1px solid var(--line);
  text-align:center;
  color:var(--muted);
+}
+
+/* Print only the receipt */
+
+@media print {
+ @page {
+  size:A4;
+  margin:15mm;
+ }
+
+ body {
+  background:white !important;
+ }
+
+ body * {
+  visibility:hidden !important;
+ }
+
+ #receiptOverlay,
+ #receiptOverlay * {
+  visibility:visible !important;
+ }
+
+ #receiptOverlay {
+  display:block !important;
+  position:absolute !important;
+  inset:0 !important;
+  background:white !important;
+  padding:0 !important;
+  overflow:visible !important;
+ }
+
+ .receipt {
+  max-width:100% !important;
+  max-height:none !important;
+  overflow:visible !important;
+  box-shadow:none !important;
+  border:1px solid #a8cdb3 !important;
+  margin:0 auto !important;
+ }
+
+ .receipt-actions {
+  display:none !important;
+ }
 }
 
 @media(max-width:750px) {
@@ -216,6 +445,8 @@ footer {
  .stats {grid-template-columns:1fr}
  section {padding:60px 6%}
  #locationMap {height:300px}
+ .receipt {padding:20px}
+ .receipt-thanks h2 {font-size:22px}
 }
 </style>
 </head>
@@ -398,6 +629,78 @@ footer {
  <small>© 2026 EcoTrack | Student Social Impact Project</small>
 </footer>
 
+<!-- EcoTrack Report Acknowledgement -->
+
+<div class="receipt-overlay" id="receiptOverlay"
+ role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+
+ <div class="receipt" id="receiptContent">
+
+  <div class="receipt-header">
+   <div class="receipt-logo">♻ EcoTrack</div>
+   <div class="receipt-subtitle">OFFICIAL REPORT ACKNOWLEDGEMENT</div>
+   <div class="receipt-success">✓ REPORT SUCCESSFULLY REGISTERED</div>
+  </div>
+
+  <div class="receipt-thanks">
+   <h2 id="receiptTitle">Thank You, Citizen! 🌱</h2>
+   <p>Your initiative matters. You have taken a positive step towards a cleaner community.</p>
+  </div>
+
+  <div class="receipt-id-box">
+   <small>YOUR UNIQUE REPORT ID</small>
+   <strong class="receipt-id" id="receiptId">Generating...</strong>
+  </div>
+
+  <div class="receipt-details">
+   <div class="receipt-row">
+    <span>Location / Area</span>
+    <strong id="receiptLocation">-</strong>
+   </div>
+   <div class="receipt-row">
+    <span>Waste Category</span>
+    <strong id="receiptType">-</strong>
+   </div>
+   <div class="receipt-row">
+    <span>Description</span>
+    <strong id="receiptDescription">-</strong>
+   </div>
+   <div class="receipt-row">
+    <span>Submission Date</span>
+    <strong id="receiptDate">-</strong>
+   </div>
+   <div class="receipt-row">
+    <span>Report Status</span>
+    <strong id="receiptStatus">Pending</strong>
+   </div>
+  </div>
+
+  <div class="receipt-appreciation">
+   <h3 id="appreciationTitle">🌿 A Little Appreciation for You</h3>
+   <p id="appreciationMessage"></p>
+  </div>
+
+  <div class="receipt-footer">
+   This is an EcoTrack project acknowledgement, not a legal FIR or government document.
+   <br>
+   Together for a cleaner and greener tomorrow. 🌍
+  </div>
+
+  <div class="receipt-actions">
+   <button type="button" class="receipt-copy" id="copyReceiptId">
+    Copy Report ID
+   </button>
+   <button type="button" class="receipt-print" id="printReceipt">
+    Download / Print Receipt
+   </button>
+   <button type="button" class="receipt-close" id="closeReceipt">
+    Close
+   </button>
+  </div>
+
+ </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script type="module">
@@ -446,6 +749,126 @@ const reportsBox = document.getElementById("reports");
 
 let connected = false;
 let unsubscribeReports = null;
+
+// Appreciation messages
+
+const appreciationMessages = [
+ "Your small action is a big step towards a cleaner future. Keep making a difference!",
+ "Not everyone notices a problem. You took the initiative to report it. Thank you!",
+ "You are helping make your community healthier, cleaner and greener.",
+ "Responsible citizens like you help create real change. Your effort matters!",
+ "Thank you for being part of the solution, not just a witness to the problem!"
+];
+
+// Receipt elements
+
+const receiptOverlay = document.getElementById("receiptOverlay");
+const receiptId = document.getElementById("receiptId");
+const receiptLocation = document.getElementById("receiptLocation");
+const receiptType = document.getElementById("receiptType");
+const receiptDescription = document.getElementById("receiptDescription");
+const receiptDate = document.getElementById("receiptDate");
+const receiptStatus = document.getElementById("receiptStatus");
+const appreciationMessage = document.getElementById("appreciationMessage");
+
+let currentReceiptId = "";
+
+// Show receipt after successful submission
+
+function showReceipt(report, reportId) {
+ currentReceiptId = reportId;
+
+ const randomIndex = Math.floor(
+  Math.random() * appreciationMessages.length
+ );
+
+ receiptId.textContent = reportId;
+ receiptLocation.textContent = report.location;
+ receiptType.textContent = report.wasteType;
+ receiptDescription.textContent = report.description;
+ receiptDate.textContent = new Date().toLocaleString();
+ receiptStatus.textContent = "Pending";
+
+ appreciationMessage.textContent =
+  appreciationMessages[randomIndex];
+
+ receiptOverlay.classList.add("show");
+ document.body.style.overflow = "hidden";
+
+ document.getElementById("closeReceipt").focus();
+}
+
+// Close receipt
+
+function closeReceipt() {
+ receiptOverlay.classList.remove("show");
+ document.body.style.overflow = "";
+}
+
+document.getElementById("closeReceipt").addEventListener(
+ "click",
+ closeReceipt
+);
+
+// Close receipt by clicking outside
+
+receiptOverlay.addEventListener("click", event => {
+ if (event.target === receiptOverlay) {
+  closeReceipt();
+ }
+});
+
+// Close with Escape key
+
+document.addEventListener("keydown", event => {
+ if (
+  event.key === "Escape" &&
+  receiptOverlay.classList.contains("show")
+ ) {
+  closeReceipt();
+ }
+});
+
+// Copy unique report ID
+
+document.getElementById("copyReceiptId").addEventListener(
+ "click",
+ async () => {
+  if (!currentReceiptId) return;
+
+  const copyButton = document.getElementById("copyReceiptId");
+
+  try {
+   await navigator.clipboard.writeText(currentReceiptId);
+   copyButton.textContent = "✓ ID Copied!";
+  } catch(error) {
+   const temporaryInput = document.createElement("textarea");
+   temporaryInput.value = currentReceiptId;
+   temporaryInput.style.position = "fixed";
+   temporaryInput.style.opacity = "0";
+   document.body.appendChild(temporaryInput);
+   temporaryInput.select();
+
+   const copied = document.execCommand("copy");
+   temporaryInput.remove();
+
+   copyButton.textContent = copied ? "✓ ID Copied!" : "Copy Failed";
+  }
+
+  setTimeout(() => {
+   copyButton.textContent = "Copy Report ID";
+  }, 2000);
+ }
+);
+
+// Print or save receipt as PDF
+
+document.getElementById("printReceipt").addEventListener(
+ "click",
+ () => {
+  window.print();
+ }
+);
 
 // Optimized manual map picker
 
@@ -766,8 +1189,18 @@ form.addEventListener("submit", async event => {
  submitButton.textContent = "Submitting...";
  message.textContent = "";
 
+ // Preserve the submitted details for the receipt
+
+ const submittedReport = {
+  location,
+  wasteType,
+  description
+ };
+
  try {
-  await addDoc(reportsRef, {
+  // Firestore document ID becomes the unique Report ID
+
+  const reportDocument = await addDoc(reportsRef, {
    location,
    wasteType,
    description,
@@ -778,7 +1211,9 @@ form.addEventListener("submit", async event => {
   });
 
   message.textContent =
-   "✓ Report successfully submitted to EcoTrack!";
+   "✓ Report successfully submitted! Your acknowledgement is ready.";
+
+  // Reset form and map pin
 
   form.reset();
 
@@ -793,6 +1228,10 @@ form.addEventListener("submit", async event => {
   latitudeText.textContent = "Not selected";
   longitudeText.textContent = "Not selected";
   mapStatus.textContent = "Please select a location on the map.";
+
+  // Show acknowledgement after successful Firestore submission
+
+  showReceipt(submittedReport, reportDocument.id);
 
  } catch(error) {
   console.error("Submission error:", error);
