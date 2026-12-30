@@ -8,7 +8,6 @@
 <meta name="description" content="EcoTrack - Smart waste management for cleaner communities.">
 <title>EcoTrack | A Cleaner Tomorrow</title>
 
-<!-- Leaflet Map CSS -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <style>
@@ -140,7 +139,7 @@ textarea {resize:vertical;min-height:90px}
 }
 .connection {font-size:13px;color:var(--muted);text-align:center;margin-bottom:18px}
 
-/* Manual map picker */
+/* Optimized manual map picker */
 .map-instructions {
  color:var(--muted);
  font-size:13px;
@@ -152,8 +151,16 @@ textarea {resize:vertical;min-height:90px}
  border-radius:12px;
  border:1px solid var(--line);
  overflow:hidden;
+ position:relative;
  z-index:1;
  background:#dce8df;
+ contain:layout paint;
+}
+#locationMap .leaflet-tile {
+ outline:1px solid transparent;
+}
+#locationMap .leaflet-control-attribution {
+ font-size:10px;
 }
 .map-coordinates {
  margin-top:12px;
@@ -310,7 +317,6 @@ footer {padding:30px 8%;border-top:1px solid var(--line);text-align:center;color
    <input id="place" required maxlength="100"
    placeholder="Example: Sector 5, Noida">
 
-   <!-- Manual map selection -->
    <label>Select Exact Location on Map</label>
    <p class="map-instructions">
     Move the map to the waste location and tap the exact spot to place a pin.
@@ -397,13 +403,12 @@ footer {padding:30px 8%;border-top:1px solid var(--line);text-align:center;color
 </section>
 
 <footer>
- <div class="logo">♻ EcoTrack</div>
+ <div class="logo">♻ Eco<span>Track</span></div>
  <p>A Cleaner Tomorrow Starts Today.</p>
  <p style="margin-top:10px">Made with 💚 for a sustainable future.</p>
  <small>© 2026 EcoTrack | Student Social Impact Project</small>
 </footer>
 
-<!-- Leaflet Map JavaScript -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script type="module">
@@ -457,7 +462,7 @@ let connected = false;
 let unsubscribeReports = null;
 
 
-// Manual map picker
+// Optimized manual map picker
 
 let selectedLatitude = null;
 let selectedLongitude = null;
@@ -467,15 +472,37 @@ const latitudeText = document.getElementById("latitudeText");
 const longitudeText = document.getElementById("longitudeText");
 const mapStatus = document.getElementById("mapStatus");
 
-const locationMap = L.map("locationMap").setView([22.5, 79], 5);
+const locationMap = L.map("locationMap", {
+ zoomAnimation: false,
+ fadeAnimation: false,
+ markerZoomAnimation: false,
+ inertia: false,
+ preferCanvas: true,
+ zoomControl: true,
+ updateWhenIdle: true,
+ updateWhenZooming: false,
+ keepBuffer: 3
+}).setView([22.5, 79], 5);
 
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
- maxZoom: 19,
- attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(locationMap);
+
+// Load map tiles
+
+const mapTiles = L.tileLayer(
+ "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+ {
+  minZoom: 3,
+  maxZoom: 19,
+  updateWhenIdle: true,
+  updateWhenZooming: false,
+  keepBuffer: 3,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+ }
+);
+
+mapTiles.addTo(locationMap);
 
 
-// Place or move the selected marker
+// Manual map selection
 
 function selectMapLocation(latitude, longitude) {
 
@@ -483,12 +510,23 @@ function selectMapLocation(latitude, longitude) {
  selectedLongitude = Number(longitude);
 
  if (selectedMarker) {
-  selectedMarker.setLatLng([selectedLatitude, selectedLongitude]);
+
+  selectedMarker.setLatLng([
+   selectedLatitude,
+   selectedLongitude
+  ]);
+
  } else {
+
   selectedMarker = L.marker([
    selectedLatitude,
    selectedLongitude
-  ]).addTo(locationMap);
+  ], {
+   draggable: false,
+   riseOnHover: false,
+   keyboard: true
+  }).addTo(locationMap);
+
  }
 
  latitudeText.textContent = selectedLatitude.toFixed(6);
@@ -498,7 +536,7 @@ function selectMapLocation(latitude, longitude) {
 }
 
 
-// User taps map to select location
+// Select a point by tapping the map
 
 locationMap.on("click", function(event) {
 
@@ -510,7 +548,7 @@ locationMap.on("click", function(event) {
 });
 
 
-// Clear selected marker
+// Clear selected pin
 
 document.getElementById("clearPinButton").addEventListener("click", () => {
 
@@ -524,25 +562,52 @@ document.getElementById("clearPinButton").addEventListener("click", () => {
 
  latitudeText.textContent = "Not selected";
  longitudeText.textContent = "Not selected";
+
  mapStatus.textContent = "Please select a location on the map.";
 
 });
 
 
-// Return map to India view
+// Return to India without clearing selected pin
 
 document.getElementById("indiaViewButton").addEventListener("click", () => {
 
- locationMap.setView([22.5, 79], 5);
+ locationMap.setView([22.5, 79], 5, {
+  animate: false
+ });
 
 });
 
 
-// Fix map sizing after page layout
+// Resize map only when its container changes size
 
-setTimeout(() => {
- locationMap.invalidateSize();
-}, 300);
+if ("ResizeObserver" in window) {
+
+ const mapResizeObserver = new ResizeObserver(() => {
+
+  locationMap.invalidateSize({
+   animate: false,
+   pan: false
+  });
+
+ });
+
+ mapResizeObserver.observe(
+  document.getElementById("locationMap")
+ );
+
+} else {
+
+ window.addEventListener("load", () => {
+
+  locationMap.invalidateSize({
+   animate: false,
+   pan: false
+  });
+
+ });
+
+}
 
 
 // Connection status
@@ -614,8 +679,6 @@ function renderReports(snapshot) {
 
   info.append(title, detail, date);
 
-  // Show map link for reports that contain coordinates
-
   if (
    typeof item.latitude === "number" &&
    typeof item.longitude === "number"
@@ -647,6 +710,7 @@ function renderReports(snapshot) {
   reportsBox.append(card);
 
  });
+
 }
 
 
@@ -725,20 +789,23 @@ form.addEventListener("submit", async event => {
   return;
  }
 
- // Manual map selection is required
-
  if (
   selectedLatitude === null ||
   selectedLongitude === null
  ) {
+
   message.textContent =
    "Please select the waste location on the map before submitting.";
+
   mapStatus.textContent = "⚠ A map pin is required.";
+
   document.getElementById("locationMap").scrollIntoView({
    behavior: "smooth",
    block: "center"
   });
+
   return;
+
  }
 
  submitButton.disabled = true;
@@ -764,8 +831,6 @@ form.addEventListener("submit", async event => {
 
   form.reset();
 
-  // Clear the selected pin after successful submission
-
   if (selectedMarker) {
    locationMap.removeLayer(selectedMarker);
    selectedMarker = null;
@@ -776,6 +841,7 @@ form.addEventListener("submit", async event => {
 
   latitudeText.textContent = "Not selected";
   longitudeText.textContent = "Not selected";
+
   mapStatus.textContent = "Please select a location on the map.";
 
  } catch(error) {
